@@ -450,6 +450,85 @@ class Challenge {
         createdAt: DateTime.parse(json['created_at'] as String),
       );
 
+  /// Everything needed to show this quest again without a connection:
+  /// the row as the server sends it, plus this player's own figures.
+  Map<String, dynamic> toSnapshot() => {
+        'balance_preset': balancePreset,
+        'attacks_enabled': attacksEnabled,
+        'comeback_needed': comebackNeeded,
+        'id': id,
+        'creator_id': creatorId,
+        'title': title,
+        'description': description,
+        'duration_days': durationDays,
+        'aura_gain': auraGain,
+        'aura_penalty': auraPenalty,
+        'max_strikes': maxStrikes,
+        'checkin_period': checkinPeriod.name,
+        'checkins_per_period': checkinsPerPeriod,
+        'mode': mode.dbValue,
+        'lifecycle': lifecycle.name,
+        'is_endless': isEndless,
+        'started_at': startedAt?.toIso8601String(),
+        'goal_type': goalType.dbValue,
+        'tracking': tracking.dbValue,
+        'target_value': targetValue,
+        'unit': unit,
+        'daily_allowance': dailyAllowance,
+        'active_weekdays': activeWeekdays,
+        'starts_on': startsOn.toIso8601String().substring(0, 10),
+        'created_at': createdAt.toIso8601String(),
+        'mine': {
+          'checked_in_today': checkedInToday,
+          'check_ins_in_period': checkInsInPeriod,
+          'aura': myAura,
+          'strikes_used': strikesUsed,
+          'periods_missed': periodsMissed,
+          'member_count': memberCount,
+          'joined_on': joinedOn?.toIso8601String(),
+          'owned_benefits': ownedBenefits,
+          'team': myTeam,
+          'progress_in_period': progressInPeriod,
+          'slips_in_period': slipsInPeriod,
+          'status': myStatus,
+        },
+      };
+
+  factory Challenge.fromSnapshot(Map<String, dynamic> json) {
+    final mine = json['mine'] as Map<String, dynamic>;
+    return Challenge.fromJson(json).copyWith(
+      checkedInToday: mine['checked_in_today'] as bool,
+      checkInsInPeriod: mine['check_ins_in_period'] as int,
+      myAura: mine['aura'] as int,
+      strikesUsed: mine['strikes_used'] as int,
+      periodsMissed: mine['periods_missed'] as int,
+      memberCount: mine['member_count'] as int,
+      joinedOn: mine['joined_on'] == null
+          ? null
+          : DateTime.parse(mine['joined_on'] as String),
+      ownedBenefits: (mine['owned_benefits'] as List).cast<String>(),
+      myTeam: mine['team'] as String?,
+      progressInPeriod: (mine['progress_in_period'] as num).toDouble(),
+      slipsInPeriod: mine['slips_in_period'] as int,
+      myStatus: mine['status'] as String,
+    );
+  }
+
+  /// This quest as saved at [from], seen at [to]: figures that only held
+  /// for a day or a period that is over since start again from zero.
+  Challenge carriedOver({required DateTime from, required DateTime to}) {
+    final saved = DateTime.utc(from.year, from.month, from.day);
+    final day = DateTime.utc(to.year, to.month, to.day);
+    if (saved == day) return this;
+    final samePeriod = periodStartFor(saved) == periodStartFor(day);
+    return copyWith(
+      checkedInToday: false,
+      checkInsInPeriod: samePeriod ? checkInsInPeriod : 0,
+      progressInPeriod: samePeriod ? progressInPeriod : 0,
+      slipsInPeriod: samePeriod ? slipsInPeriod : 0,
+    );
+  }
+
   Challenge copyWith({
     bool? checkedInToday,
     int? checkInsInPeriod,
@@ -535,6 +614,7 @@ class Challenge {
   /// "12d left" / "ends today".
   String get timeLeftLabel {
     if (isLobby) return 'in lobby';
+    if (isOver) return 'finished';
     if (isEndless) return 'running ${runningDays}d';
     if (!hasStarted) {
       final hours = startsOn.difference(DateTime.now().toUtc()).inHours;

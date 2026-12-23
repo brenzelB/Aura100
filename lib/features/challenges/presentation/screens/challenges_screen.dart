@@ -9,6 +9,7 @@ import '../../application/challenge_providers.dart';
 import '../../domain/challenge.dart';
 import '../widgets/challenge_card.dart';
 import '../widgets/create_challenge_sheet.dart';
+import '../widgets/join_by_code_sheet.dart';
 
 /// My Challenges tab: the user's active quests.
 class ChallengesScreen extends ConsumerWidget {
@@ -19,7 +20,13 @@ class ChallengesScreen extends ConsumerWidget {
     final challengesAsync = ref.watch(myChallengesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('MY QUESTS')),
+      appBar: AppBar(title: const Text('MY QUESTS'), actions: [
+        IconButton(
+          tooltip: 'Join with a code',
+          icon: const Icon(Icons.key),
+          onPressed: () => JoinByCodeSheet.show(context),
+        ),
+      ]),
       floatingActionButton: (challengesAsync.valueOrNull?.isEmpty ?? true)
           ? null
           : FloatingActionButton.extended(
@@ -82,6 +89,12 @@ class _EmptyState extends StatelessWidget {
             icon: Icons.flag_outlined,
             actionLabel: 'NEW QUEST',
             onAction: () => CreateChallengeSheet.show(context)),
+        const SizedBox(height: 12),
+        TextButton.icon(
+          onPressed: () => JoinByCodeSheet.show(context),
+          icon: const Icon(Icons.key, size: 16),
+          label: const Text('JOIN A FRIEND WITH A CODE'),
+        ),
       ],
     );
   }

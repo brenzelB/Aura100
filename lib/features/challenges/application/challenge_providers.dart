@@ -3,7 +3,6 @@ import '../../../core/text/server_message.dart';
 import '../../../core/text/dates.dart';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,7 +13,9 @@ import '../../../core/offline/offline_sync_service.dart';
 import '../../../core/offline/pending_check_in.dart';
 import '../../auth/application/auth_providers.dart';
 import '../data/challenge_repository.dart';
+import '../data/quest_snapshot.dart';
 import '../domain/benefit.dart';
+import 'saved_or_fresh.dart';
 import '../domain/blackout.dart';
 import '../domain/challenge.dart';
 import '../domain/clock_session.dart';
@@ -34,16 +35,20 @@ final challengeRepositoryProvider = Provider<ChallengeRepository>((ref) {
 });
 
 class _ChallengeCache {
-  List<Challenge> active = [];
-  Map<String, Map<DateTime, DateTime>> checkIns = {};
-  final details = <String, Map<DateTime, DateTime>>{};
+  _ChallengeCache(this.store);
+
+  /// The copy that survives closing the app.
+  final QuestSnapshotStore store;
+  final active = SavedSlot<List<Challenge>>();
+  final checkIns = SavedSlot<Map<String, Map<DateTime, DateTime>>>();
+  final details = <String, SavedSlot<Map<DateTime, DateTime>>>{};
 }
 
 // A request retains its original cache object across awaits. A login change
 // creates a new object, so a late response can never repopulate another account.
 final _challengeCacheProvider = Provider<_ChallengeCache>((ref) {
-  ref.watch(currentUserProvider);
-  return _ChallengeCache();
+  return _ChallengeCache(
+      QuestSnapshotStore(userId: ref.watch(currentUserProvider)?.id));
 });
 
 /// The logged-in user's ACTIVE challenges (incl. per-challenge aura),
@@ -57,18 +62,15 @@ final myChallengesProvider =
   final cache = ref.watch(_challengeCacheProvider);
   if (currentUserId == null) return const [];
 
-  try {
-    final list =
-        await ref.watch(challengeRepositoryProvider).fetchMyActiveChallenges();
-    cache.active = list;
-    return list;
-  } catch (e) {
-    if (_isNetworkError(e) && cache.active.isNotEmpty) {
-      debugPrint('🔌 [myChallengesProvider] Offline, using cached challenges');
-      return cache.active;
-    }
-    rethrow;
-  }
+  final repo = ref.watch(challengeRepositoryProvider);
+  return freshOrSaved(
+    ref,
+    cache.active,
+    fetch: repo.fetchMyActiveChallenges,
+    readSaved: cache.store.loadQuests,
+    save: (quests) => unawaited(cache.store.saveQuests(quests)),
+    isOffline: _isNetworkError,
+  );
 });
 
 /// Unacknowledged targeted roasts sent to the user.
@@ -289,20 +291,18 @@ final myCheckInsProvider =
   final challenges = await ref.watch(myChallengesProvider.future);
   if (challenges.isEmpty) return const {};
 
-  Map<String, Map<DateTime, DateTime>> serverMap = const {};
-  try {
-    serverMap = await ref
-        .watch(challengeRepositoryProvider)
-        .fetchCheckInsForChallenges(challenges.map((c) => c.id).toList());
-    cache.checkIns = serverMap;
-  } catch (e) {
-    if (_isNetworkError(e)) {
-      debugPrint('🔌 [myCheckInsProvider] Offline, using cached check-ins');
-      serverMap = cache.checkIns;
-    } else {
-      rethrow;
-    }
-  }
+  final repo = ref.watch(challengeRepositoryProvider);
+  final serverMap = await freshOrSaved(
+    ref,
+    cache.checkIns,
+    fetch: () =>
+        repo.fetchCheckInsForChallenges(challenges.map((c) => c.id).toList()),
+    readSaved: cache.store.loadCheckIns,
+    // The quests may still be there, so today's check-in stays in reach.
+    otherwise: const <String, Map<DateTime, DateTime>>{},
+    save: (checkIns) => unawaited(cache.store.saveCheckIns(checkIns)),
+    isOffline: _isNetworkError,
+  );
 
   // Merge pending offline check-ins
   final pending = ref.watch(pendingCheckInsProvider);
@@ -329,20 +329,18 @@ final checkInsProvider = FutureProvider.autoDispose
   ref.watch(authStateChangesProvider);
   final cache = ref.watch(_challengeCacheProvider);
 
-  Map<DateTime, DateTime> serverMap = const {};
-  try {
-    serverMap =
-        await ref.watch(challengeRepositoryProvider).fetchCheckIns(challengeId);
-    cache.details[challengeId] = serverMap;
-  } catch (e) {
-    if (_isNetworkError(e)) {
-      debugPrint(
-          '🔌 [checkInsProvider] Offline for $challengeId, using cached check-ins');
-      serverMap = cache.details[challengeId] ?? const {};
-    } else {
-      rethrow;
-    }
-  }
+  final repo = ref.watch(challengeRepositoryProvider);
+  final serverMap = await freshOrSaved(
+    ref,
+    cache.details[challengeId] ??= SavedSlot(),
+    fetch: () => repo.fetchCheckIns(challengeId),
+    readSaved: () async =>
+        cache.checkIns.known?[challengeId] ??
+        (await cache.store.loadCheckIns())?[challengeId],
+    otherwise: const <DateTime, DateTime>{},
+    save: (_) {}, // The list above already saves every quest's history.
+    isOffline: _isNetworkError,
+  );
 
   final pending = ref.watch(pendingCheckInsProvider);
   final thisPending = pending.where((p) => p.challengeId == challengeId);
@@ -930,6 +928,33 @@ final questReminderProvider = FutureProvider.autoDispose
   if (!SupabaseConfig.isConfigured) return null;
   return ref.watch(challengeRepositoryProvider).fetchQuestReminder(challengeId);
 });
+
+/// The code friends can type to join ONE quest (family arg = challenge
+/// id). Created on the server the first time somebody asks for it.
+final questJoinCodeProvider = AsyncNotifierProvider.autoDispose
+    .family<QuestJoinCodeController, String, String>(
+        QuestJoinCodeController.new);
+
+class QuestJoinCodeController
+    extends AutoDisposeFamilyAsyncNotifier<String, String> {
+  @override
+  Future<String> build(String arg) {
+    ref.watch(authStateChangesProvider);
+    return ref.watch(challengeRepositoryProvider).fetchJoinCode(arg);
+  }
+
+  /// Replaces the code. Returns false when that failed; the old code then
+  /// still works and stays on screen.
+  Future<bool> renew() async {
+    final repo = ref.read(challengeRepositoryProvider);
+    final before = state;
+    state = const AsyncLoading<String>().copyWithPrevious(before);
+    final next =
+        await AsyncValue.guard(() => repo.fetchJoinCode(arg, renew: true));
+    state = next.hasError ? before : next;
+    return !next.hasError;
+  }
+}
 
 /// Invites a player by username into ONE quest (family arg =
 /// challenge id).

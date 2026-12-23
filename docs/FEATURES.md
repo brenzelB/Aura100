@@ -372,6 +372,15 @@ Benutzernamen-Suche.
 Freunde lassen sich direkt beim Anlegen einer Quest oder später einladen.
 Einladungen erscheinen im Freundes-Tab und werden angenommen oder abgelehnt.
 
+### Beitritt per Code
+
+Jede laufende Quest hat auf Wunsch einen Code aus acht Zeichen („SHARE CODE" im
+Party-Bereich). Wer ihn unter „Join with a code" eingibt, sieht erst Titel,
+Rhythmus, Einsatz und Regeln und entscheidet dann. Einen Benutzernamen muss
+dafür niemand kennen. Nur der Besitzer kann den Code erneuern; der alte
+funktioniert danach nicht mehr. Beendete Quests und bereits gestartete Last Man
+Standing nehmen niemanden mehr auf, auch nicht per Code.
+
 ### Pokes — Anstupsen
 
 Ein Mitglied, das heute noch nichts eingetragen hat, lässt sich anstupsen. Der
@@ -393,6 +402,13 @@ Wer nur mehr Quests beitritt, sieht dadurch nicht besser aus.
 
 **Verkaufswinkel:** Zwischen dir und jedem Freund läuft eine ewige Tabelle mit.
 Niemand musste sie anlegen, sie zählt sich selbst.
+
+### Wochenliga
+
+Der Friends-Tab zeigt, wer seit Montag (UTC) die meisten XP gesammelt hat, dazu
+die aktiven Tage und den Sieger der Vorwoche. XP sind auf 500 pro Tag begrenzt,
+also gewinnt, wer dranbleibt, nicht wer die meisten Quests öffnet. Damit sehen
+bestätigte Freunde gegenseitig ihre Wochen-XP, auch ohne gemeinsame Quest.
 
 ---
 
@@ -416,6 +432,18 @@ nach Aktivität eingefärbt, automatisch zum heutigen Tag gescrollt.
 
 Beigetretene Quests, aktive Quests, Check-ins gesamt, Aura gesamt, besessene
 Ausrüstung, Anzahl Freunde.
+
+### Serie über alle Quests
+
+Home zeigt unter der Begrüßung eine Serie über **alle** Quests und die letzten
+sieben Tage. Ruhetage und freie Tage einer Wochenquest unterbrechen sie nicht,
+ein verpasster fälliger Tag schon. Ein Tag ganz ohne Quest beendet sie.
+
+### Abzeichen
+
+Zwölf Meilensteine im Profil, vom ersten Check-in bis zu tausend. Sie werden aus
+den vorhandenen Zahlen berechnet und nicht gespeichert, „Reset stats" leert sie
+also mit.
 
 ### Trophäenraum
 

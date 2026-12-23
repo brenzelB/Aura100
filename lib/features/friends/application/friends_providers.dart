@@ -7,6 +7,7 @@ import '../../../core/config/supabase_config.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../challenges/application/challenge_providers.dart';
 import '../data/friends_repository.dart';
+import '../domain/league.dart';
 import '../domain/social_models.dart';
 
 final friendsRepositoryProvider = Provider<FriendsRepository>((ref) {
@@ -18,6 +19,15 @@ final myFriendsProvider = FutureProvider.autoDispose<List<Friend>>((ref) {
   if (!SupabaseConfig.isConfigured) return const [];
   ref.watch(authStateChangesProvider);
   return ref.watch(friendsRepositoryProvider).fetchFriends();
+});
+
+/// This week's XP among friends. Reloads with the quest list, so an own
+/// check-in shows up right away.
+final friendLeagueProvider = FutureProvider.autoDispose<FriendLeague?>((ref) {
+  if (!SupabaseConfig.isConfigured) return null;
+  ref.watch(authStateChangesProvider);
+  ref.watch(myChallengesProvider);
+  return ref.watch(friendsRepositoryProvider).fetchLeague();
 });
 
 /// Incoming friend requests.
@@ -43,6 +53,7 @@ class FriendshipController extends AutoDisposeAsyncNotifier<void> {
 
   void _refresh() {
     ref.invalidate(myFriendsProvider);
+    ref.invalidate(friendLeagueProvider);
     ref.invalidate(friendRequestsProvider);
   }
 

@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/data/read_all_pages.dart';
@@ -11,6 +11,7 @@ import '../domain/duel.dart';
 import '../domain/progress_entry.dart';
 import '../domain/quest_activity.dart';
 import '../domain/quest_member.dart';
+import '../domain/quest_preview.dart';
 import '../domain/settlement.dart';
 import '../domain/slip_result.dart';
 import '../domain/targeted_roast.dart';
@@ -736,7 +737,7 @@ class ChallengeRepository {
       // removes anyone from a quest.
       final rows = await _readAll(() => _client
           .from('challenge_participants')
-          .select('user_id, challenge_aura, team, status, '
+          .select('user_id, challenge_aura, team, status, created_at, '
               'profiles(username, avatar_emoji)')
           .eq('challenge_id', challenge.id)
           .order('challenge_aura', ascending: false)
@@ -896,6 +897,7 @@ class ChallengeRepository {
           progressThisMonth: amountMonthByUser[uid] ?? 0,
           status: (row['status'] ?? 'active') as String,
           lastActivityAt: lastByUser[uid],
+          joinedAt: DateTime.parse(row['created_at'] as String).toUtc(),
         );
       }).toList();
       debugPrint('✅ [ChallengeRepository.fetchQuestMembers] '
@@ -903,6 +905,41 @@ class ChallengeRepository {
       return members;
     } on PostgrestException catch (e) {
       _log('fetchQuestMembers', e);
+      rethrow;
+    }
+  }
+
+  /// The quest's join code, created on first use. [renew] replaces it, so
+  /// the old one stops working; the server lets only the owner do that.
+  Future<String> fetchJoinCode(String challengeId, {bool renew = false}) async {
+    try {
+      return await _client.rpc<String>('get_quest_join_code',
+          params: {'p_challenge_id': challengeId, 'p_renew': renew});
+    } on PostgrestException catch (e) {
+      _log('fetchJoinCode', e);
+      rethrow;
+    }
+  }
+
+  /// What a code leads to. Joins nothing.
+  Future<QuestPreview> previewQuestByCode(String code) async {
+    try {
+      return QuestPreview.fromJson(await _client.rpc<Map<String, dynamic>>(
+          'preview_quest_by_code',
+          params: {'p_code': code}));
+    } on PostgrestException catch (e) {
+      _log('previewQuestByCode', e);
+      rethrow;
+    }
+  }
+
+  /// Takes a seat in the quest behind [code]; returns the quest's id.
+  Future<String> joinQuestByCode(String code) async {
+    try {
+      return await _client
+          .rpc<String>('join_quest_by_code', params: {'p_code': code});
+    } on PostgrestException catch (e) {
+      _log('joinQuestByCode', e);
       rethrow;
     }
   }
@@ -1121,7 +1158,7 @@ class ChallengeRepository {
           .select('challenge_id, status, challenge_aura, periods_missed, '
               'finished_at, challenges(title)')
           .eq('user_id', userId)
-          .inFilter('status', ['completed', 'failed'])
+          .inFilter('status', ['completed', 'failed', 'eliminated'])
           // Entries the user removed from their room stay out of it.
           .isFilter('trophy_hidden_at', null)
           .order('finished_at', ascending: false)
@@ -1482,7 +1519,7 @@ class ChallengeRepository {
       final results = await Future.wait([
         _readAll(() => _client
             .from('check_ins')
-            .select('checked_on')
+            .select('checked_on, challenges(goal_type)')
             .eq('user_id', userId)
             .gte('checked_on', fromDay)
             .order('id')),
@@ -1500,7 +1537,7 @@ class ChallengeRepository {
         byDay[key] = (byDay[key] ?? 0) + 1;
       }
 
-      for (final row in results[0]) {
+      for (final row in results[0].where(isOwnCheckIn)) {
         bump(DateTime.parse('${row['checked_on']}T00:00:00Z'));
       }
       for (final row in results[1]) {
@@ -1537,7 +1574,7 @@ class ChallengeRepository {
       final results = await Future.wait([
         _readAll(() => _client
             .from('check_ins')
-            .select('checked_on')
+            .select('checked_on, challenges(goal_type)')
             .eq('user_id', userId)
             .gte('checked_on', _dateOnly(prevStart))
             .lt('checked_on', _dateOnly(end))
@@ -1580,7 +1617,7 @@ class ChallengeRepository {
         }
       }
 
-      for (final row in results[0]) {
+      for (final row in results[0].where(isOwnCheckIn)) {
         count(DateTime.parse('${row['checked_on']}T00:00:00Z'));
       }
       for (final row in results[1]) {
@@ -1810,6 +1847,13 @@ class ChallengeRepository {
       return rows;
     });
   }
+
+  /// False for the check-in the server adds by itself once a counting
+  /// quest reaches its target. The entries that got it there are already
+  /// counted, so adding it would make one action look like two.
+  @visibleForTesting
+  static bool isOwnCheckIn(Map<String, dynamic> row) =>
+      (row['challenges'] as Map<String, dynamic>?)?['goal_type'] != 'progress';
 
   // ── Helpers ────────────────────────────────────────────────────
 

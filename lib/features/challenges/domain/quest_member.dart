@@ -20,6 +20,7 @@ class QuestMember {
     this.progressThisMonth = 0,
     this.status = 'active',
     this.lastActivityAt,
+    this.joinedAt,
   });
 
   final String userId;
@@ -91,6 +92,9 @@ class QuestMember {
   /// picking the morning slot worth 250 aura.
   final DateTime? lastActivityAt;
 
+  /// When this member took their seat.
+  final DateTime? joinedAt;
+
   /// Knocked out of a Last Man Standing quest.
   bool get isEliminated => status == 'eliminated';
 
@@ -103,4 +107,15 @@ class QuestMember {
   bool get isOut => isEliminated || hasFailed;
 
   bool get isWinner => status == 'completed';
+
+  /// Who inherits the quest when the owner leaves: the longest-standing
+  /// member still in the running, the same rule `leave_challenge` applies.
+  /// Null when nobody is left to take over.
+  static QuestMember? successorOf(List<QuestMember> members) {
+    final candidates = [
+      for (final m in members)
+        if (!m.isMe && m.status == 'active' && m.joinedAt != null) m
+    ]..sort((a, b) => a.joinedAt!.compareTo(b.joinedAt!));
+    return candidates.firstOrNull;
+  }
 }
