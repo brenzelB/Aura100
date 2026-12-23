@@ -1,7 +1,7 @@
-- Templates for your first quest: workout, reading, 10k steps, no smoking.
-- A running stopwatch is visible everywhere and no longer starts on rest days.
-- Home shows a rest day as a rest day instead of "no quests".
-- Invites show the rules of the quest.
-- The Quests tab is grouped into active, waiting and finished.
-- The daily reset is shown in your local time.
-- Clearer error messages.
+- A streak across all your quests, right on Home.
+- Weekly league: who earns the most XP among your friends?
+- Share a quest with a code and join by code.
+- Twelve badges on your profile.
+- Check in right on the quest page.
+- Your quests now open without a connection.
+- Many fixes, for example for won quests and the weekly recap.
