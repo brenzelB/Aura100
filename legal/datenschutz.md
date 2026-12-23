@@ -79,6 +79,10 @@ Fortschritt, Zeitpunkt der letzten Aktivität und Titel innerhalb der
 gemeinsamen Quests. Deine E-Mail-Adresse ist für Mitspieler **nicht**
 sichtbar.
 
+**Für bestätigte Freunde sichtbar** sind in der Wochenliga außerdem deine
+XP und aktiven Tage der laufenden Woche sowie deine XP der Vorwoche, auch
+ohne gemeinsame Quest.
+
 ### 3.3 Benachrichtigungen
 
 Nur wenn du Push-Benachrichtigungen aktivierst:
