@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/aura_avatar.dart';
 import '../../../../core/widgets/spot_illustration.dart';
+import '../../../challenges/presentation/widgets/join_by_code_sheet.dart';
+import '../widgets/friend_league_section.dart';
 import '../widgets/head_to_head_sheet.dart';
 import '../widgets/user_safety_sheet.dart';
 import '../../application/friends_providers.dart';
@@ -249,6 +251,11 @@ class FriendsScreen extends ConsumerWidget {
           style: textTheme.bodyMedium?.copyWith(color: AppColors.danger),
         ),
       ),
+      TextButton.icon(
+        onPressed: () => JoinByCodeSheet.show(context),
+        icon: const Icon(Icons.key, size: 16),
+        label: const Text('JOIN WITH A CODE'),
+      ),
       const SizedBox(height: 28),
     ];
 
@@ -271,6 +278,7 @@ class FriendsScreen extends ConsumerWidget {
           ref.invalidate(unseenNudgesProvider);
           ref.invalidate(pokeBacksProvider);
           ref.invalidate(myFriendsProvider);
+          ref.invalidate(friendLeagueProvider);
           ref.invalidate(friendRequestsProvider);
           return ref.refresh(myInvitesProvider.future);
         },
@@ -315,6 +323,8 @@ class FriendsScreen extends ConsumerWidget {
 
             // Someone is waiting on an answer: that goes first.
             if (hasInvites) ...invitesSection,
+
+            const FriendLeagueSection(),
 
             // ── Friends ───────────────────────────────────────
             Text(

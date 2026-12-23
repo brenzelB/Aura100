@@ -12,6 +12,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
+import '../../challenges/data/quest_snapshot.dart';
 import '../../../core/push/push_service.dart';
 import 'ios_google_sign_in.dart';
 
@@ -250,6 +251,7 @@ class AuthRepository {
           debugPrint('⚠ [AuthRepository.signOut] push unregister failed: $e');
         }
         await _client.auth.signOut();
+        await QuestSnapshotStore.clearAll();
         debugPrint('✅ [AuthRepository.signOut] signed out');
       });
 

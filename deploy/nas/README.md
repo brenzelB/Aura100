@@ -199,6 +199,18 @@ lehnt an Ruhetagen der Quest ab). Rollback-Punkt:
 `clock_start` genau **einmal** definiert, enthält die `isodow`-Prüfung,
 `authenticated` darf sie ausführen; PostgREST-Schema neu geladen.
 
+**Noch nicht angewendet** (Stand 23.12.2026), in dieser Reihenfolge:
+
+1. `20261223120000_join_codes_and_friend_league.sql` (Beitritt per Code,
+   Wochenliga). Rein additiv. Ohne sie blendet die App die Liga aus, und
+   Codes melden, dass sie gerade nicht verfügbar sind.
+2. `20261223130000_leave_and_hide_when_out.sql` (ersetzt `leave_challenge` und
+   `hide_trophy`: Ausgeschiedene können eine laufende Last-Man-Standing-Quest
+   aus ihrer Liste nehmen). Mit alten App-Versionen verträglich.
+
+Danach `join_code_and_league_regressions.sql` und
+`leave_and_hide_regressions.sql` gegen eine Kopie laufen lassen.
+
 ---
 
 ## Backups

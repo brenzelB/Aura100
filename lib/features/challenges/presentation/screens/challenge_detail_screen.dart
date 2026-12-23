@@ -22,6 +22,7 @@ import '../../domain/progress_entry.dart';
 import '../../domain/quest_member.dart';
 import '../widgets/benefit_chip.dart';
 import '../widgets/challenge_shop_sheet.dart';
+import '../widgets/check_in_card.dart';
 import '../widgets/clock_controls.dart';
 import '../widgets/progress_widgets.dart';
 import '../widgets/quest_activity_section.dart';
@@ -112,14 +113,12 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
     ref.invalidate(targetedRoastsProvider);
   }
 
-  /// Tells owners up front that leaving passes the crown on — the
-  /// successor is the longest-standing member (same rule as the RPC).
+  /// Tells owners up front that leaving passes the crown on.
   String _ownerHint(List<QuestMember> members) {
     final iAmOwner = members.any((m) => m.isMe && m.isOwner);
-    if (!iAmOwner) return '';
-    final others = members.where((m) => !m.isMe).toList();
-    if (others.isEmpty) return '';
-    return '\n\nYou own this quest — @${others.first.username} '
+    final successor = iAmOwner ? QuestMember.successorOf(members) : null;
+    if (successor == null) return '';
+    return '\n\nYou own this quest — @${successor.username} '
         'will take it over.';
   }
 
@@ -132,6 +131,11 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
   ) async {
     // The roast is picked once so it doesn't change on dialog rebuilds.
     final roast = Roasts.random();
+    // Quitting a running Last Man Standing quest is an elimination: the
+    // seat stays, and so does the quest, until the survivors are done.
+    final eliminates = challenge.isLastManStanding &&
+        challenge.lifecycle == QuestLifecycle.active &&
+        !challenge.isOver;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -169,12 +173,16 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
                   ? '"${challenge.title}" disappears from your quests and '
                       'you stop seeing how the others finish. You are '
                       'already out, so there is nothing left to lose.'
-                      '${_ownerHint(members)}'
-                  : '"${challenge.title}" disappears from your quests. '
-                      'Your ${challenge.myAura} quest aura'
-                      '${challenge.ownedBenefits.isEmpty ? '' : ' and your gear'} '
-                      'will be lost. This cannot be undone.'
-                      '${_ownerHint(members)}',
+                      '${challenge.isLastManStanding ? '' : _ownerHint(members)}'
+                  : eliminates
+                      ? 'Leaving a running Last Man Standing quest knocks '
+                          'you out. You keep your seat and can watch the '
+                          'others finish. This cannot be undone.'
+                      : '"${challenge.title}" disappears from your quests. '
+                          'Your ${challenge.myAura} quest aura'
+                          '${challenge.ownedBenefits.isEmpty ? '' : ' and your gear'} '
+                          'will be lost. This cannot be undone.'
+                          '${_ownerHint(members)}',
               style: Theme.of(dialogContext)
                   .textTheme
                   .bodyMedium
@@ -213,10 +221,12 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
     if (result.ok) {
       context.pop(); // back to the (now shorter) quest list
       messenger.showSnackBar(AppSnackBar(
-        content: Text(result.newOwner == null
-            ? 'Quest "${challenge.title}" abandoned. ${Roasts.random()}'
-            : 'Quest abandoned — @${result.newOwner} owns '
-                '"${challenge.title}" now. ${Roasts.random()}'),
+        content: Text(eliminates
+            ? 'You are out of "${challenge.title}". ${Roasts.random()}'
+            : result.newOwner == null
+                ? 'Quest "${challenge.title}" abandoned. ${Roasts.random()}'
+                : 'Quest abandoned — @${result.newOwner} owns '
+                    '"${challenge.title}" now. ${Roasts.random()}'),
         backgroundColor: AppColors.surfaceLight,
       ));
     } else {
@@ -436,6 +446,21 @@ class _DetailBody extends StatelessWidget {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               sliver: SliverToBoxAdapter(child: _LobbyCard(challenge)),
+            ),
+          // Tick-off quests lead with today's check-in.
+          if (QuestCheckInCard.appliesTo(challenge))
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              sliver: SliverToBoxAdapter(
+                child: QuestCheckInCard(
+                  challenge: challenge,
+                  // The timeline already merges check-ins that are waiting
+                  // to sync; the quest itself only knows the server's view.
+                  doneToday: challenge.checkedInToday ||
+                      timeline.days
+                          .any((d) => d.isToday && d.checkedAt != null),
+                ),
+              ),
             ),
           // The day-by-day stats are meaningless before a quest starts.
           if (!challenge.isLobby && !editorial)
@@ -1081,8 +1106,11 @@ class _HeaderCard extends StatelessWidget {
                     size: 16, color: AppColors.warningText),
                 const SizedBox(width: 6),
                 Text(
-                  'Running for ${challenge.runningDays} '
-                  'day${challenge.runningDays == 1 ? '' : 's'}',
+                  // How long it ran is not known here once it is over.
+                  challenge.isOver
+                      ? 'This quest is over'
+                      : 'Running for ${challenge.runningDays} '
+                          'day${challenge.runningDays == 1 ? '' : 's'}',
                   style: textTheme.bodyMedium?.copyWith(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
@@ -1440,8 +1468,9 @@ class _ProgressSection extends ConsumerWidget {
                       unit: challenge.unit ?? '',
                       time: _time,
                       // Only the running period can be corrected; the rest
-                      // are settled and locked by the server.
-                      editable:
+                      // are settled and locked by the server. A seat that
+                      // is won or lost is closed as a whole.
+                      editable: !ended &&
                           period.periodStart == challenge.currentPeriodStart,
                     ),
                 ],
@@ -1631,16 +1660,26 @@ class _AvoidSection extends ConsumerWidget {
                 // Out of the running: the budget stays on screen so the
                 // player can follow it, but nothing can be booked. Not
                 // via `busy` — that would spin forever.
-                child: challenge.amIOut
+                child: challenge.isOver
                     ? OutlinedButton.icon(
                         onPressed: null,
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 48),
-                          disabledForegroundColor: AppColors.danger,
-                          side: BorderSide(color: AppColors.danger),
+                          disabledForegroundColor: challenge.amIOut
+                              ? AppColors.danger
+                              : AppColors.textSecondary,
+                          side: BorderSide(
+                              color: challenge.amIOut
+                                  ? AppColors.danger
+                                  : AppColors.textSecondary),
                         ),
-                        icon: const Icon(Icons.visibility_outlined, size: 18),
-                        label: const Text('WATCHING ONLY'),
+                        icon: Icon(
+                            challenge.amIOut
+                                ? Icons.visibility_outlined
+                                : Icons.lock,
+                            size: 18),
+                        label: Text(
+                            challenge.amIOut ? 'WATCHING ONLY' : 'QUEST OVER'),
                       )
                     : SlipButton(
                         challenge: challenge,
@@ -1651,7 +1690,7 @@ class _AvoidSection extends ConsumerWidget {
               ),
               // A mis-tap can be taken back — a consequence cannot.
               if (!broken &&
-                  !challenge.amIOut &&
+                  !challenge.isOver &&
                   challenge.slipsInPeriod > 0) ...[
                 const SizedBox(width: 10),
                 OutlinedButton.icon(
@@ -2022,7 +2061,10 @@ class _StatsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rate = stats.successRate;
-    return Row(
+    // Equal heights even when one detail line wraps ("11/12 days").
+    return IntrinsicHeight(
+        child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _StatTile(
           label: 'SUCCESS',
@@ -2036,7 +2078,7 @@ class _StatsRow extends StatelessWidget {
         _StatTile(
           label: 'STREAK',
           value: '${stats.currentStreak}',
-          detail: 'current',
+          detail: 'streak',
           accent: AppColors.neonCyan,
           color: AppColors.accentText,
           icon: Icons.local_fire_department,
@@ -2045,7 +2087,7 @@ class _StatsRow extends StatelessWidget {
         _StatTile(
           label: 'BEST',
           value: '${stats.longestStreak}',
-          detail: 'longest',
+          detail: 'best streak',
           accent: AppColors.neonYellow,
           color: AppColors.warningText,
           icon: Icons.emoji_events,
@@ -2054,13 +2096,13 @@ class _StatsRow extends StatelessWidget {
         _StatTile(
           label: 'MISSED',
           value: '${stats.missedCount}',
-          detail: stats.unit,
+          detail: '${stats.unit} missed',
           accent: AppColors.danger,
           color: AppColors.danger,
           icon: Icons.heart_broken,
         ),
       ],
-    );
+    ));
   }
 }
 
@@ -2109,6 +2151,7 @@ class _StatTile extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               detail,
+              textAlign: TextAlign.center,
               style: textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,
                 fontSize: 12,

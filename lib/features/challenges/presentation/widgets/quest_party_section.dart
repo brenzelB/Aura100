@@ -15,6 +15,7 @@ import '../../domain/challenge.dart';
 import '../quest_amount.dart';
 import '../../domain/quest_member.dart';
 import 'benefit_chip.dart';
+import 'quest_code_sheet.dart';
 import 'roast_duel.dart';
 
 /// The PARTY block on the quest detail screen: every member with
@@ -134,6 +135,22 @@ class _QuestPartySectionState extends ConsumerState<QuestPartySection> {
               icon: const Icon(Icons.person_add, size: 16),
               label: const Text('INVITE'),
             ),
+            // Nobody has to know a username for this one. Closed for the
+            // same quests the server would refuse a code for.
+            if (!widget.challenge.isOver &&
+                !(widget.challenge.isLastManStanding &&
+                    !widget.challenge.isLobby) &&
+                !(widget.challenge.isPastEnd))
+              TextButton.icon(
+                onPressed: () => QuestCodeSheet.show(context, widget.challenge),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  textStyle: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                icon: const Icon(Icons.key, size: 16),
+                label: const Text('SHARE CODE'),
+              ),
           ],
         ),
         // Say what the order means. A numbered list with no stated

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/league.dart';
 import '../domain/social_models.dart';
 
 /// Friendships plus the social inbox: quest invites and pokes.
@@ -47,6 +48,24 @@ class FriendsRepository {
       return friends;
     } on PostgrestException catch (e) {
       _log('fetchFriends', e);
+      rethrow;
+    }
+  }
+
+  /// This week's XP table over the user and their friends. Null when the
+  /// server does not have the league yet, so an app that is ahead of the
+  /// server hides it instead of showing an error.
+  Future<FriendLeague?> fetchLeague() async {
+    if (_client.auth.currentUser == null) return null;
+    try {
+      final rows = await _client.rpc<List<dynamic>>('get_friend_league');
+      return FriendLeague([
+        for (final row in rows)
+          LeagueEntry.fromJson(row as Map<String, dynamic>)
+      ]);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202') return null;
+      _log('fetchLeague', e);
       rethrow;
     }
   }

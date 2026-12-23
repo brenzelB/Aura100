@@ -5,12 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/motion.dart';
-import '../../../../core/widgets/action_feedback.dart';
-import '../../../home/presentation/widgets/robbed_notice_gate.dart';
 import '../../application/challenge_providers.dart';
 import '../../domain/challenge.dart';
+import '../../domain/quest_symbol.dart';
 import 'benefit_chip.dart';
 import 'challenge_shop_sheet.dart';
+import 'check_in_card.dart';
 import 'clock_controls.dart';
 import 'progress_widgets.dart';
 import 'slip_widgets.dart';
@@ -20,44 +20,6 @@ class ChallengeCard extends ConsumerWidget {
   const ChallengeCard({super.key, required this.challenge});
 
   final Challenge challenge;
-
-  Future<void> _checkIn(BuildContext context, WidgetRef ref) async {
-    // Capture the messenger BEFORE the await: the card may be rebuilt
-    // (list invalidation) by the time the snackbar is shown.
-    final messenger = ScaffoldMessenger.of(context);
-
-    final result = await ref
-        .read(checkInControllerProvider(challenge.id).notifier)
-        .checkIn(questTitle: challenge.title);
-
-    if (result.isQueuedOffline) {
-      showActionFeedback(messenger,
-          pending: true, message: 'Saved on this device · waiting to sync');
-      return;
-    }
-
-    if (!result.isSuccess) {
-      showActionFeedback(messenger,
-          error: true,
-          message: result.errorMessage ?? 'Check-in failed. Try again.');
-      return;
-    }
-
-    final gained = result.auraGained ?? 0;
-
-    // A heist may have swiped this payout — reveal it and skip the
-    // reward toast (gained is 0 when robbed).
-    if (context.mounted) {
-      final robbed = await revealRobbedIfAny(context, ref, challenge.id);
-      if (robbed != null) return;
-    }
-
-    // The same words Home uses, so one action never reads two ways.
-    showActionFeedback(messenger,
-        message: '${challenge.title} · '
-            '${challenge.bonusCheckInAvailable ? 'Bonus recorded' : 'check-in confirmed'}',
-        confirmedAura: gained);
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,6 +32,10 @@ class ChallengeCard extends ConsumerWidget {
     final blackout = (runningBlackout != null && runningBlackout.isRunning)
         ? runningBlackout
         : null;
+    // Saved offline but not synced yet: done, as far as the player goes.
+    final savedOffline = ref.watch(pendingCheckInsProvider).any((p) =>
+        p.challengeId == challenge.id &&
+        DateUtils.isSameDay(p.date, DateTime.now().toUtc()));
 
     return Pressable(
       // Tapping the card (outside its buttons) opens the detail view.
@@ -82,7 +48,7 @@ class ChallengeCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              // ── Trophy badge ─────────────────────────────────
+              // ── Quest symbol ─────────────────────────────────
               // Owning the "Title Badge" turns the quest icon golden —
               // that's literally what the shop item promises.
               Container(
@@ -93,8 +59,10 @@ class ChallengeCard extends ConsumerWidget {
                   radius: 8.0,
                   glow: challenge.ownedBenefits.contains('Title Badge'),
                 ),
-                child: Icon(Icons.emoji_events,
-                    color: AppColors.warningText, size: 28),
+                child: ExcludeSemantics(
+                  child: Text(QuestSymbol.of(challenge),
+                      style: const TextStyle(fontSize: 24, height: 1.15)),
+                ),
               ),
               const SizedBox(width: 16),
 
@@ -178,12 +146,12 @@ class ChallengeCard extends ConsumerWidget {
               ],
             ),
             // Live progress read-out for progress quests.
-            if (challenge.isProgress) ...[
+            if (challenge.isProgress && !challenge.isOver) ...[
               const SizedBox(height: 10),
               QuestProgressBar(challenge: challenge, compact: true),
             ],
             // Slip budget for negative quests.
-            if (challenge.isAvoid) ...[
+            if (challenge.isAvoid && !challenge.isOver) ...[
               const SizedBox(height: 10),
               SlipMeter(challenge: challenge, compact: true),
             ],
@@ -307,6 +275,11 @@ class ChallengeCard extends ConsumerWidget {
                           fontWeight: FontWeight.w700,
                         )),
                   )
+                // Nothing the server would accept today: say so instead of
+                // offering a button that can only fail. The chip above
+                // already names the start date.
+                else if (!challenge.hasStarted || !challenge.runsToday)
+                  _QuietPill(challenge.hasStarted ? 'REST DAY' : 'SOON')
                 // Progress quests collect towards a target instead of
                 // being ticked off.
                 else if (challenge.isClock)
@@ -330,10 +303,10 @@ class ChallengeCard extends ConsumerWidget {
                   )
                 else
                   _CheckInButton(
-                    checkedInToday: challenge.checkedInToday,
+                    checkedInToday: challenge.checkedInToday || savedOffline,
                     bonus: challenge.bonusCheckInAvailable,
                     isLoading: checkInState.isLoading,
-                    onPressed: () => _checkIn(context, ref),
+                    onPressed: () => checkInAndReport(context, ref, challenge),
                   ),
                 // Opens the shop scoped to exactly this challenge.
                 TextButton.icon(
@@ -360,6 +333,30 @@ class ChallengeCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Fills the action slot on a day without an action.
+class _QuietPill extends StatelessWidget {
+  const _QuietPill(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceLight,
+          borderRadius: BorderRadius.circular(8),
+          border:
+              Border.all(color: AppColors.textSecondary.withValues(alpha: 0.4)),
+        ),
+        child: Text(label,
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            )),
+      );
 }
 
 /// Progress counterpart to the check-in button: "+ ADD" until the

@@ -14,6 +14,7 @@ import '../../../../core/text/dates.dart';
 import '../../../../core/text/roasts.dart';
 import '../../../challenges/application/challenge_providers.dart';
 import '../../../challenges/domain/challenge.dart';
+import '../../../challenges/domain/quest_symbol.dart';
 import '../../../challenges/domain/settlement.dart';
 import '../../../challenges/presentation/widgets/roast_duel.dart';
 import '../../../../core/text/game_roasts.dart';
@@ -29,6 +30,7 @@ import '../../application/home_providers.dart';
 import '../../application/activity_summary.dart';
 import '../../domain/home_agenda.dart';
 import '../widgets/celebration_gate.dart';
+import '../widgets/momentum_card.dart';
 import '../widgets/blackout_notice_gate.dart';
 import '../widgets/push_permission_card.dart';
 import '../widgets/weekly_recap_card.dart';
@@ -156,6 +158,9 @@ class HomeScreen extends ConsumerWidget {
                         .where((i) => pendingIds.contains(i.challenge.id))
                         .length),
                 const SizedBox(height: 16),
+                // A player without a quest gets the invitation to start
+                // one below, not a streak they cannot build yet.
+                if (agenda.hasAnyQuest) const MomentumCard(),
                 if (!editorial && activity.count > 0) ...[
                   ListTile(
                     key: const ValueKey('home-activity-shortcut'),
@@ -527,9 +532,7 @@ class _TodayHeader extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final confirmed =
         (agenda.done.length - pendingCount).clamp(0, agenda.totalRunning);
-    final completion =
-        agenda.totalRunning == 0 ? null : confirmed / agenda.totalRunning;
-    final allDone = completion == 1.0;
+    final allDone = agenda.totalRunning > 0 && confirmed == agenda.totalRunning;
     final accent = allDone ? AppColors.neonGreen : AppColors.neonCyan;
 
     if (AppColors.activeType == AppThemeType.editorial) {
@@ -543,12 +546,16 @@ class _TodayHeader extends StatelessWidget {
                   pendingCount)
               .clamp(0, actionTotal);
       final avoidOnly = avoidItems.isNotEmpty && actionTotal == 0;
-      final heading = avoidItems.isEmpty
-          ? '$confirmed of ${agenda.totalRunning} complete'
-          : avoidOnly
-              ? '${avoidItems.length} avoid '
-                  '${avoidItems.length == 1 ? 'goal' : 'goals'} in progress'
-              : '$actionDone of $actionTotal action quests complete';
+      final heading = agenda.totalRunning == 0
+          ? agenda.hasAnyQuest
+              ? 'A quiet day'
+              : 'Ready when you are'
+          : avoidItems.isEmpty
+              ? '$confirmed of ${agenda.totalRunning} complete'
+              : avoidOnly
+                  ? '${avoidItems.length} avoid '
+                      '${avoidItems.length == 1 ? 'goal' : 'goals'} in progress'
+                  : '$actionDone of $actionTotal action quests complete';
       final subtitle = pendingCount > 0
           ? avoidItems.isNotEmpty
               ? '$pendingCount saved on this device · ${_avoidHomeSummary(avoidItems)}'
@@ -563,7 +570,9 @@ class _TodayHeader extends StatelessWidget {
                           : 'Your next chapter starts with a quest.'
                   : allDone
                       ? 'Everything done today. Legend.'
-                      : "Nice start. Don't get smug.";
+                      : confirmed == 0
+                          ? 'One small thing gets it rolling.'
+                          : "Nice start. Don't get smug.";
       final copy =
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(heading,
@@ -589,7 +598,7 @@ class _TodayHeader extends StatelessWidget {
                   ? 104.0
                   : 88.0;
           final marks = Row(mainAxisSize: MainAxisSize.min, children: [
-            if (actionTotal > 0 || avoidItems.isEmpty)
+            if (actionTotal > 0)
               EditorialMarks(
                 completed: avoidItems.isEmpty ? confirmed : actionDone,
                 total: avoidItems.isEmpty ? agenda.totalRunning : actionTotal,
@@ -618,6 +627,14 @@ class _TodayHeader extends StatelessWidget {
       );
     }
 
+    // An avoid quest is won by the end of its period, never by a tap, so
+    // it counts neither as a task nor as something still "waiting".
+    final openActions =
+        agenda.open.where((i) => !i.challenge.isAvoid && !i.isDoomed).length;
+    final avoiding = agenda.open.where((i) => i.challenge.isAvoid).length;
+    final ringTotal = agenda.totalRunning - avoiding;
+    final completion = ringTotal == 0 ? null : confirmed / ringTotal;
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: AppColors.panelDecoration(
@@ -628,8 +645,7 @@ class _TodayHeader extends StatelessWidget {
             width: 48,
             height: 48,
             child: Semantics(
-              label:
-                  '$confirmed of ${agenda.totalRunning} quests confirmed today',
+              label: '$confirmed of $ringTotal quests confirmed today',
               child: Stack(alignment: Alignment.center, children: [
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: completion ?? 0),
@@ -647,7 +663,10 @@ class _TodayHeader extends StatelessWidget {
                   )),
                 ),
                 ExcludeSemantics(
-                    child: Text('$confirmed/${agenda.totalRunning}',
+                    child: Text(
+                        ringTotal == 0 && avoiding > 0
+                            ? '🛡️'
+                            : '$confirmed/$ringTotal',
                         style: textTheme.labelSmall
                             ?.copyWith(fontWeight: FontWeight.w700))),
               ]),
@@ -688,8 +707,10 @@ class _TodayHeader extends StatelessWidget {
                             'Everything done today. Legend.',
                           _ when agenda.open.every((i) => i.isDoomed) =>
                             'No actions left today. Review your finished quests.',
-                          _ => '${agenda.open.length} quest'
-                              '${agenda.open.length == 1 ? '' : 's'} waiting for you.',
+                          _ when openActions == 0 =>
+                            'Nothing to tick off. Just stay clean today.',
+                          _ => '$openActions quest'
+                              '${openActions == 1 ? '' : 's'} waiting for you.',
                         },
                   style: textTheme.bodyMedium
                       ?.copyWith(color: AppColors.textSecondary),
@@ -943,8 +964,14 @@ class _PokeBackBanner extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
 
     Future<void> ack() async {
-      await ref.read(friendsRepositoryProvider).ackPokeBacks();
-      ref.invalidate(pokeBacksProvider);
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await ref.read(friendsRepositoryProvider).ackPokeBacks();
+        ref.invalidate(pokeBacksProvider);
+      } catch (_) {
+        showActionFeedback(messenger,
+            error: true, message: 'Could not clear that. Try again.');
+      }
     }
 
     return Padding(
@@ -1563,7 +1590,7 @@ class _AgendaCard extends ConsumerWidget {
 
     final editorial = AppColors.activeType == AppThemeType.editorial;
     final featured = editorial && item.challenge.isProgress;
-    final avoidGoal = editorial && item.challenge.isAvoid;
+    final avoidGoal = item.challenge.isAvoid;
     final avoidStatusColor = item.challenge.slipLimitBroken
         ? AppColors.danger
         : item.challenge.slipNearLimit
@@ -1654,13 +1681,17 @@ class _AgendaCard extends ConsumerWidget {
               ),
             Row(
               children: [
+                ExcludeSemantics(
+                    child: Text(QuestSymbol.of(item.challenge),
+                        style: TextStyle(fontSize: featured ? 26 : 20))),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Semantics(
                     button: true,
                     hint: 'Opens the quest',
                     child: Text(
                       item.challenge.title,
-                      maxLines: editorial ? 3 : 1,
+                      maxLines: editorial ? 3 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: featured
                           ? textTheme.headlineMedium

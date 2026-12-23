@@ -19,7 +19,10 @@ import '../../../auth/application/auth_providers.dart';
 import '../../../challenges/application/challenge_providers.dart';
 import '../../../challenges/domain/settlement.dart';
 import '../../application/profile_providers.dart';
+import '../../../home/application/home_providers.dart';
+import '../../domain/badges.dart';
 import '../../domain/profile.dart';
+import '../widgets/badge_shelf.dart';
 import '../widgets/activity_heatmap.dart';
 import '../widgets/emoji_picker_sheet.dart';
 import '../widgets/notification_settings_section.dart';
@@ -444,6 +447,20 @@ class ProfileScreen extends ConsumerWidget {
                                           ]))),
                               const SizedBox(height: 12),
                               _StatsGrid(stats),
+                              const SizedBox(height: 28),
+                              BadgeShelf(
+                                badges: PlayerBadge.build(
+                                  stats: stats,
+                                  trophies:
+                                      ref.watch(trophiesProvider).valueOrNull ??
+                                          const [],
+                                  bestStreak: ref
+                                          .watch(momentumProvider)
+                                          .valueOrNull
+                                          ?.best ??
+                                      0,
+                                ),
+                              ),
                             ]),
                   loading: () => Padding(
                     padding: EdgeInsets.all(24),
@@ -754,8 +771,8 @@ class _IdentityCard extends StatelessWidget {
                         color: AppColors.neonCyan,
                         shape: BoxShape.circle,
                       ),
-                      child:
-                          Icon(Icons.edit, size: 16, color: AppColors.onAccent),
+                      child: Icon(Icons.edit,
+                          size: 16, color: readableOn(AppColors.neonCyan)),
                     ),
                   ],
                 )),
@@ -921,8 +938,8 @@ class _TrophyRoomState extends ConsumerState<_TrophyRoom> {
               ?.copyWith(color: AppColors.textPrimary),
         ),
         content: Text(
-          '"${trophy.questTitle}" disappears from your trophies. '
-          'The quest itself and your stats stay as they are.',
+          '"${trophy.questTitle}" leaves your trophies AND your quest list. '
+          'Your stats stay as they are.',
           style: Theme.of(dialogContext)
               .textTheme
               .bodyMedium
@@ -1378,8 +1395,13 @@ class _ThemeOptionCard extends StatelessWidget {
     final textStyle = switch (type) {
       AppThemeType.neoBrutalist => GoogleFonts.hankenGrotesk(
           fontSize: 12, fontWeight: FontWeight.w900, color: colors.textPrimary),
-      AppThemeType.editorial => GoogleFonts.plusJakartaSans(
-          fontSize: 12, fontWeight: FontWeight.w700, color: colors.textPrimary),
+      // Bundled as an app font, not through google_fonts, which would go
+      // looking for it and fail.
+      AppThemeType.editorial => TextStyle(
+          fontFamily: 'Editorial Body',
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: colors.textPrimary),
       AppThemeType.auralis => GoogleFonts.inter(
           fontSize: 12, fontWeight: FontWeight.w700, color: colors.textPrimary),
     };

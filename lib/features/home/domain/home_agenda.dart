@@ -159,10 +159,11 @@ class HomeAgenda {
     final resting = <Challenge>[];
 
     for (final challenge in challenges) {
-      // Out of the running: the quest stays reachable from the Challenges
-      // tab so the player can keep watching, but today's agenda is a
-      // to-do list — and there is nothing left for them to do here.
-      if (challenge.amIOut) continue;
+      // Over for this player, won or lost: the quest stays reachable from
+      // the Quests tab, but today's agenda is a to-do list — and there is
+      // nothing left for them to do here. A win counts too: the seat of a
+      // Last Man Standing winner settles while the quest is still endless.
+      if (challenge.isOver) continue;
 
       // A lobby quest hasn't started — it waits in the "upcoming" list,
       // whatever weekday today is.
