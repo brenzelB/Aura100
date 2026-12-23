@@ -395,7 +395,7 @@ docker logs auraquest-tunnel 2>&1 | grep "Registered tunnel connection"
 ## Prüfen, ob alles läuft
 
 ```bash
-docker compose ps                                    # 12× healthy
+docker compose ps                                    # 11× healthy, der Pooler fehlt (abgeschaltet)
 curl -s -o /dev/null -w "%{http_code}\n" -H "apikey: $ANON_KEY" \
   "https://api.brenzel.uk/rest/v1/profiles?select=id&limit=1"
 ```
