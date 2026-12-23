@@ -113,6 +113,38 @@ erkennt die vorhandene Konfiguration und bietet an, sie zu übernehmen.
 
 ---
 
+## Der Pooler ist abgeschaltet
+
+`auraquest-pooler` (Supavisor) ist seit dem 23.12.2026 mit `docker stop`
+gestoppt. App und Backup sprechen direkt mit der Datenbank und brauchen ihn
+nicht. Er wäre nur für Programme nötig, die sich von außen über Port 5433 oder
+6543 verbinden.
+
+**Grund:** Er ist als einziger Container fest an `192.168.178.123:5433`
+gebunden, weil `127.0.0.1:5433` auf dem NAS schon belegt ist. Beim Neustart des
+NAS fehlt diese Adresse für ein paar Sekunden. Startet Docker genau dann, bleibt
+der Pooler sehr wahrscheinlich deshalb ohne Netzwerk und bricht jede Minute mit
+`hostname: Temporary failure in name resolution` ab. So geschehen am 07.11. und
+am 09.12.2026. Die Fehlermeldung von Docker selbst war nicht lesbar, die
+Zeitstempel passen.
+
+Er bleibt auch nach einem Neustart des NAS aus. **Ein `docker compose up -d` für
+den ganzen Stack startet ihn wieder.** Danach erneut stoppen:
+
+```bash
+docker stop auraquest-pooler
+```
+
+Wird er doch gebraucht, reicht `docker start` nicht, weil ihm das Netzwerk
+fehlt. Im Stack-Ordner neu anlegen, am besten vorher mit einem freien Port ohne
+feste Adresse, sonst kommt der Fehler wieder:
+
+```bash
+docker compose up -d --no-deps --force-recreate supavisor
+```
+
+---
+
 ## Migrationen einspielen
 
 Es gibt **keine Buchführung** auf dem NAS — die Tabelle
