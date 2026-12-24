@@ -51,8 +51,8 @@ void main() {
           ));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          await tester.ensureVisible(find.text('TRY FEEDBACK'));
-          await tester.tap(find.text('TRY FEEDBACK'));
+          await tester.ensureVisible(find.text('Try feedback'));
+          await tester.tap(find.text('Try feedback'));
           expect(feedback.cues, [FeedbackCue.checkIn]);
           await tester.ensureVisible(find.text('Subtle sounds'));
           await tester.tap(find.text('Subtle sounds'));

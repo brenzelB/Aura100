@@ -295,10 +295,10 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('KEEP DRAFT')),
+                    child: const Text('Keep draft')),
                 TextButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('START OVER')),
+                    child: const Text('Start over')),
               ],
             ));
     if (discard != true || !mounted) return;
@@ -612,10 +612,10 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
     final invited = _invitees.length - failed.length;
     messenger.showSnackBar(AppSnackBar(
       content: Text(_isLms
-          ? '🏆 Lobby "${_titleController.text.trim()}" created'
+          ? 'Lobby "${_titleController.text.trim()}" created'
               '${invited == 0 ? '' : ' · $invited invited'} — open it and '
               'hit START when everyone is in.'
-          : '⚡ Quest "${_titleController.text.trim()}" created!'
+          : 'Quest "${_titleController.text.trim()}" created.'
               '${invited == 0 ? '' : ' · $invited invited'}'),
       backgroundColor: AppColors.neonGreen,
     ));
@@ -686,7 +686,7 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'NEW QUEST',
+                      'New quest',
                       textAlign: TextAlign.center,
                       style: textTheme.headlineMedium
                           ?.copyWith(color: AppColors.warningText),
@@ -710,7 +710,7 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
                     if (_step == 0) ...[
                       // ── Quick start: a ready-made goal in one tap ─────
                       ...[
-                        Text('QUICK START', style: textTheme.labelLarge),
+                        Text('Quick start', style: textTheme.labelLarge),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
@@ -786,7 +786,7 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
                         children: [
                           Expanded(
                             child: _GoalTypeCard(
-                              label: 'CHECK OFF',
+                              label: 'Check off',
                               detail: 'Done once per period',
                               icon: Icons.check_circle_outline,
                               selected: _goalType == GoalType.check,
@@ -801,7 +801,7 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: _GoalTypeCard(
-                              label: 'PROGRESS',
+                              label: 'Progress',
                               detail: 'Collect up to a target',
                               icon: Icons.trending_up,
                               selected: _isProgress && !_isClock,
@@ -1020,8 +1020,8 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
                               onPressed: () => setState(
                                   () => _showAllUnits = !_showAllUnits),
                               child: Text(_showAllUnits
-                                  ? 'FEWER UNITS'
-                                  : 'MORE UNITS')),
+                                  ? 'Fewer units'
+                                  : 'More units')),
                           const SizedBox(height: 6),
                           Text(
                             'Anything works — type your own unit if none fits.',
@@ -1190,7 +1190,7 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
                               size: 16, color: AppColors.textSecondary),
                           const SizedBox(width: 6),
                           Expanded(
-                              child: Text('ACTIVE DAYS',
+                              child: Text('Active days',
                                   style: textTheme.bodySmall?.copyWith(
                                     color: AppColors.textSecondary,
                                     fontWeight: FontWeight.w700,
@@ -1397,7 +1397,7 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
                 if (_step > 0) ...[
                   TextButton(
                       onPressed: isLoading ? null : () => _moveStep(-1),
-                      child: const Text('BACK')),
+                      child: const Text('Back')),
                   const SizedBox(width: 12),
                 ],
                 Expanded(
@@ -1413,12 +1413,12 @@ class _CreateChallengeSheetState extends ConsumerState<CreateChallengeSheet> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : Icon(_step == 2 ? Icons.bolt : Icons.arrow_forward),
-                  label: Text(_step == 2 ? 'CREATE QUEST' : 'NEXT'),
+                  label: Text(_step == 2 ? 'Create quest' : 'Next'),
                 )),
               ]),
               TextButton(
                   onPressed: isLoading ? null : _startOver,
-                  child: const Text('START OVER')),
+                  child: const Text('Start over')),
             ]),
           ),
         ],
@@ -1518,7 +1518,7 @@ class _InviteRow extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('INVITE FRIENDS',
+              Text('Invite friends',
                   style: Theme.of(context)
                       .textTheme
                       .headlineSmall
@@ -1566,7 +1566,7 @@ class _InviteRow extends ConsumerWidget {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('DONE'),
+                  child: const Text('Done'),
                 ),
               ),
             ],

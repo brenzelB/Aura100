@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/application/auth_providers.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -20,7 +21,6 @@ class QuestDuelsSection extends ConsumerWidget {
     if (duels.isEmpty) return const SizedBox.shrink();
 
     final myId = ref.watch(currentUserProvider)?.id ?? '';
-    final textTheme = Theme.of(context).textTheme;
 
     final now = DateTime.now().toUtc();
     final todayCount = duels
@@ -33,23 +33,12 @@ class QuestDuelsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              'DUELS',
-              style: textTheme.headlineSmall
-                  ?.copyWith(color: AppColors.neonPurple),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              todayCount == 0 ? 'none today' : '$todayCount played today',
-              style:
-                  textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-            ),
-          ],
+        SectionHeader(
+          'Duels',
+          top: 0,
+          trailing: todayCount == 0 ? 'None today' : '$todayCount today',
         ),
-        const SizedBox(height: 12),
-        for (final duel in duels.take(8))
+        for (final duel in duels.take(3))
           _DuelTile(duel: duel, myId: myId, challenge: challenge),
       ],
     );
@@ -98,7 +87,7 @@ class _DuelTile extends ConsumerWidget {
           iWon ? AppColors.neonGreen : AppColors.danger,
           Row(mainAxisSize: MainAxisSize.min, children: [
             Text(
-              iWon ? 'WON' : 'ROASTED',
+              iWon ? 'Won' : 'Roasted',
               style: textTheme.bodyMedium?.copyWith(
                 color: iWon ? AppColors.successText : AppColors.danger,
                 fontWeight: FontWeight.w700,
@@ -112,7 +101,7 @@ class _DuelTile extends ConsumerWidget {
       'pending' when iAmChallenger => (
           AppColors.neonYellow,
           _Badge(
-            text: 'PENDING',
+            text: 'Pending',
             icon: Icons.hourglass_top,
             color: AppColors.neonYellow,
           ),
@@ -120,7 +109,7 @@ class _DuelTile extends ConsumerWidget {
       'active' || 'pending' => (
           AppColors.neonPink,
           _Badge(
-            text: duel.status == 'active' ? 'PLAYING' : 'YOUR MOVE',
+            text: duel.status == 'active' ? 'Playing' : 'Your move',
             icon: Icons.back_hand_outlined,
             color: AppColors.socialText,
           ),

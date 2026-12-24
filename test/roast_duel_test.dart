@@ -160,7 +160,7 @@ void main() {
     final repo = _Repo()..game = _lost;
     await tester.pumpWidget(_app(repo));
     await tester.pumpAndSettle();
-    expect(find.text('EGO: LIGHTLY TOASTED.'), findsOneWidget);
+    expect(find.text('Ego: lightly toasted.'), findsOneWidget);
     expect(find.text('Big ego. Tiny scissors.'), findsOneWidget);
     expect(find.text('No Aura lost. No XP changed. Just bragging rights.'),
         findsOneWidget);

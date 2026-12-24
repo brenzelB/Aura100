@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/aura_avatar.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../../auth/application/auth_providers.dart';
 import '../../application/friends_providers.dart';
 import '../../domain/league.dart';
@@ -13,7 +15,10 @@ import '../../domain/league.dart';
 /// running the most quests. Renders nothing without friends, and nothing
 /// on a server that does not know the league yet.
 class FriendLeagueSection extends ConsumerWidget {
-  const FriendLeagueSection({super.key});
+  const FriendLeagueSection({super.key, this.top = AppSpace.section});
+
+  /// Space above the header; 0 when it opens the screen.
+  final double top;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,43 +41,37 @@ class FriendLeagueSection extends ConsumerWidget {
                 ? 'You share the lead.'
                 : 'You are in the lead.';
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Expanded(
-              child: Text('THIS WEEK',
-                  style: textTheme.headlineSmall
-                      ?.copyWith(color: AppColors.warningText)),
-            ),
-            Text(daysLeft == 1 ? 'last day' : '$daysLeft days left',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: AppColors.textSecondary)),
-          ]),
-          const SizedBox(height: 4),
-          Text(status,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(
+          'This week',
+          top: top,
+          trailing: daysLeft == 1 ? 'Last day' : '$daysLeft days left',
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: Text(status,
               style: textTheme.bodySmall
                   ?.copyWith(color: AppColors.textSecondary)),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            decoration: AppColors.panelDecoration(accent: AppColors.neonYellow),
-            child: Column(
-              children: [
-                for (final entry in league.entries)
-                  _LeagueRow(
-                    entry: entry,
-                    rank: league.rankOf(entry),
-                    isMe: entry.userId == myId,
-                    wonLastWeek: entry.userId == champion?.userId,
-                  ),
-              ],
-            ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          clipBehavior: Clip.antiAlias,
+          decoration: AppColors.panelDecoration(accent: AppColors.outline),
+          child: Column(
+            children: [
+              for (final entry in league.entries)
+                _LeagueRow(
+                  entry: entry,
+                  rank: league.rankOf(entry),
+                  isMe: entry.userId == myId,
+                  wonLastWeek: entry.userId == champion?.userId,
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -106,23 +105,22 @@ class _LeagueRow extends StatelessWidget {
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return MergeSemantics(
       child: Container(
-        color: isMe ? AppColors.neonYellow.withValues(alpha: 0.12) : null,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        color: isMe ? AppColors.neonYellow.withValues(alpha: 0.14) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
             SizedBox(
               width: 30 * MediaQuery.textScalerOf(context).scale(1),
               // A medal has to be earned, even in a quiet week.
               child: Text(
-                switch (rank) {
-                  1 when scored => '🥇',
-                  2 when scored => '🥈',
-                  3 when scored => '🥉',
-                  _ => '$rank',
-                },
+                '$rank',
                 semanticsLabel: 'Place $rank',
-                style: textTheme.titleSmall
-                    ?.copyWith(color: AppColors.textSecondary),
+                style: textTheme.titleSmall?.copyWith(
+                    // A podium place has to be earned, even in a quiet week.
+                    color: scored && rank <= 3
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                    fontWeight: FontWeight.w800),
               ),
             ),
             AuraAvatar(
@@ -143,7 +141,7 @@ class _LeagueRow extends StatelessWidget {
                   Text(
                     '${entry.activeDays} active '
                     'day${entry.activeDays == 1 ? '' : 's'}'
-                    '${wonLastWeek ? ' · 👑 won last week' : ''}',
+                    '${wonLastWeek ? ' · won last week' : ''}',
                     style: textTheme.bodySmall
                         ?.copyWith(color: AppColors.textSecondary),
                   ),

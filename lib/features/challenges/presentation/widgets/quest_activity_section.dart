@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../../../core/text/dates.dart';
 import '../../../../core/text/game_roasts.dart';
-import '../../../../core/widgets/editorial_cover.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -30,7 +30,7 @@ class QuestActivitySection extends ConsumerStatefulWidget {
 
 class _QuestActivitySectionState extends ConsumerState<QuestActivitySection> {
   /// Enough to see what just happened without burying the screen.
-  static const _collapsedCount = 5;
+  static const _collapsedCount = 3;
 
   bool _expanded = false;
 
@@ -43,28 +43,7 @@ class _QuestActivitySectionState extends ConsumerState<QuestActivitySection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (AppColors.activeType == AppThemeType.editorial)
-          const EditorialSectionHeading(
-              title: 'Activity', subtitle: 'everyone in this quest')
-        else
-          Row(
-            children: [
-              Text(
-                'ACTIVITY',
-                style: textTheme.headlineSmall
-                    ?.copyWith(color: AppColors.accentText),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'everyone in this quest',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: AppColors.textSecondary),
-                ),
-              ),
-            ],
-          ),
-        const SizedBox(height: 12),
+        const SectionHeader('Activity', top: 0),
         activityAsync.when(
           // Auto-refresh reloads this; don't flash a spinner over the
           // feed that's already on screen.
@@ -92,8 +71,8 @@ class _QuestActivitySectionState extends ConsumerState<QuestActivitySection> {
                 _expanded ? items : items.take(_collapsedCount).toList();
 
             return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: AppColors.panelDecoration(accent: AppColors.neonCyan),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: AppColors.panelDecoration(accent: AppColors.outline),
               child: Column(
                 children: [
                   for (final item in shown)
@@ -107,10 +86,10 @@ class _QuestActivitySectionState extends ConsumerState<QuestActivitySection> {
                       child: TextButton.icon(
                         onPressed: () => setState(() => _expanded = !_expanded),
                         style: TextButton.styleFrom(
-                          foregroundColor: AppColors.accentText,
-                          minimumSize: const Size(0, 48),
+                          foregroundColor: AppColors.textPrimary,
+                          minimumSize: const Size(0, 44),
                           textStyle: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w700),
+                              fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                         icon: Icon(
                             _expanded
@@ -118,8 +97,8 @@ class _QuestActivitySectionState extends ConsumerState<QuestActivitySection> {
                                 : Icons.keyboard_arrow_down,
                             size: 18),
                         label: Text(_expanded
-                            ? 'SHOW LESS'
-                            : 'SHOW ALL ($hidden more)'),
+                            ? 'Show less'
+                            : 'Show all ($hidden more)'),
                       ),
                     ),
                   ],

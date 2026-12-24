@@ -74,7 +74,7 @@ class _ActivityHeatmapState extends ConsumerState<ActivityHeatmap> {
           Row(
             children: [
               Text(
-                'THE YEAR',
+                'The year',
                 style: textTheme.headlineSmall
                     ?.copyWith(color: AppColors.accentText),
               ),

@@ -213,7 +213,7 @@ class _Preview extends StatelessWidget {
                     onPressed: () {},
                     icon: const Icon(Icons.check),
                     label: const Text('CHECK IN')),
-                OutlinedButton(onPressed: () {}, child: const Text('PERKS'))
+                OutlinedButton(onPressed: () {}, child: const Text('Perks'))
               ]),
             ])),
         const SizedBox(height: 20),

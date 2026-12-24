@@ -65,19 +65,19 @@ class RobbedAlertSection extends ConsumerWidget {
                     accent: AppColors.danger, glow: true),
                 child: Row(
                   children: [
-                    const Text('💸', style: TextStyle(fontSize: 26)),
+                    Icon(Icons.money_off, size: 26, color: AppColors.textPrimary),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('AURA ROBBED!',
+                          Text('Aura robbed!',
                               style: textTheme.headlineSmall
                                   ?.copyWith(color: AppColors.danger)),
                           const SizedBox(height: 4),
                           Text(
                             '@${notice.attackerUsername} lifted '
-                            '⚡${notice.stolenAmount} from your check-in — '
+                            '${notice.stolenAmount} Aura from your check-in — '
                             'tap for the bad news.',
                             style: textTheme.bodySmall
                                 ?.copyWith(color: AppColors.textSecondary),
@@ -153,9 +153,9 @@ class _RobbedNoticeDialogState extends State<_RobbedNoticeDialog>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('💸', style: TextStyle(fontSize: 48)),
+                Icon(Icons.money_off, size: 48, color: AppColors.textPrimary),
                 const SizedBox(height: 8),
-                Text('YOU GOT ROBBED!',
+                Text('You got robbed!',
                     style: textTheme.headlineSmall?.copyWith(
                         color: AppColors.danger, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 12),
@@ -168,7 +168,7 @@ class _RobbedNoticeDialogState extends State<_RobbedNoticeDialog>
                     border: Border.all(
                         color: AppColors.danger.withValues(alpha: 0.4)),
                   ),
-                  child: Text('−⚡${widget.notice.stolenAmount}',
+                  child: Text('−${widget.notice.stolenAmount} Aura',
                       style: textTheme.displaySmall?.copyWith(
                           color: AppColors.danger,
                           fontWeight: FontWeight.w900)),
@@ -195,7 +195,7 @@ class _RobbedNoticeDialogState extends State<_RobbedNoticeDialog>
                 foregroundColor: AppColors.background,
                 minimumSize: const Size(0, 48),
               ),
-              child: const Text('RATS.'),
+              child: const Text('Rats.'),
             ),
           ),
         ],

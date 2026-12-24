@@ -127,7 +127,7 @@ class _NotificationSettingsSectionState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'NOTIFICATIONS',
+          'Notifications',
           style: textTheme.headlineSmall?.copyWith(color: AppColors.accentText),
         ),
         const SizedBox(height: 6),
@@ -209,7 +209,7 @@ class _ReminderList extends ConsumerWidget {
       initialTime: current == null
           ? const TimeOfDay(hour: 19, minute: 0)
           : TimeOfDay(hour: current.hour, minute: current.minute),
-      helpText: 'REMIND ME AT',
+      helpText: 'Remind me at',
     );
     if (picked == null) return;
     await ref.read(challengeRepositoryProvider).setQuestReminder(
@@ -244,7 +244,7 @@ class _ReminderList extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'REMINDERS',
+            'Reminders',
             style: textTheme.bodySmall?.copyWith(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w700,
@@ -285,7 +285,7 @@ class _ReminderList extends ConsumerWidget {
                   TextButton(
                     onPressed: () => _edit(context, ref, quest, at),
                     child: Text(
-                      at == null ? 'SET' : _label(at.hour, at.minute),
+                      at == null ? 'Set' : _label(at.hour, at.minute),
                       style: TextStyle(
                         color: at == null
                             ? AppColors.textSecondary
@@ -449,7 +449,7 @@ class _PermissionGateState extends State<_PermissionGate> {
                     size: 18, color: AppColors.warningText),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('NOTHING CAN REACH YOU',
+                  child: Text('Nothing can reach you',
                       style: textTheme.headlineSmall?.copyWith(
                           color: AppColors.warningText, fontSize: 15)),
                 ),
@@ -485,7 +485,7 @@ class _PermissionGateState extends State<_PermissionGate> {
                     : Icon(toSettings ? Icons.open_in_new : Icons.check,
                         size: 18),
                 label:
-                    Text(toSettings ? 'OPEN SETTINGS' : 'ALLOW NOTIFICATIONS'),
+                    Text(toSettings ? 'Open settings' : 'Allow notifications'),
               ),
             ],
           ],

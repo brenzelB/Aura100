@@ -19,9 +19,9 @@ enum CheckinPeriod {
 
   /// Heading for "what counts right now": TODAY / THIS WEEK / THIS MONTH.
   String get currentLabel => switch (this) {
-        daily => 'TODAY',
-        weekly => 'THIS WEEK',
-        monthly => 'THIS MONTH',
+        daily => 'Today',
+        weekly => 'This week',
+        monthly => 'This month',
       };
 
   /// Caption for stats tiles ("7/8 days" vs "3/4 weeks").

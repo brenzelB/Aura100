@@ -164,9 +164,11 @@ class _CelebrationDialogState extends ConsumerState<_CelebrationDialog>
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final accent = _isStreak ? AppColors.neonYellow : AppColors.neonGreen;
-    final glyph = _isStreak ? '🔥' : '🏆';
+    final glyph = _isStreak
+        ? Icons.local_fire_department_outlined
+        : Icons.emoji_events_outlined;
     final headline =
-        _isStreak ? '${widget.event.amount}-DAY STREAK' : 'QUEST COMPLETE';
+        _isStreak ? '${widget.event.amount}-day streak' : 'Quest complete';
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -210,8 +212,8 @@ class _CelebrationDialogState extends ConsumerState<_CelebrationDialog>
                                     Curves.elasticOut.transform(
                                         (_controller.value * 1.4)
                                             .clamp(0.0, 1.0)),
-                            child: Text(glyph,
-                                style: const TextStyle(fontSize: 76)),
+                            child: Icon(glyph,
+                                size: 76, color: AppColors.textPrimary),
                           ),
                         ],
                       );
@@ -272,7 +274,7 @@ class _CelebrationDialogState extends ConsumerState<_CelebrationDialog>
                       foregroundColor: AppColors.background,
                       minimumSize: const Size(0, 48),
                     ),
-                    child: Text(_isStreak ? "LET'S GO" : 'HELL YEAH'),
+                    child: Text(_isStreak ? "LET'S GO" : 'Hell yeah'),
                   ),
                 ),
               ],

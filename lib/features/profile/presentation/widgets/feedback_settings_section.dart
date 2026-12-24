@@ -40,7 +40,7 @@ class _FeedbackSettingsSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('SOUND & FEEL',
+        Text('Sound & feel',
             style: Theme.of(context)
                 .textTheme
                 .headlineSmall
@@ -87,7 +87,7 @@ class _FeedbackSettingsSectionState
                     .play(FeedbackCue.checkIn)
                 : null,
             icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('TRY FEEDBACK'),
+            label: const Text('Try feedback'),
           ),
       ],
     );

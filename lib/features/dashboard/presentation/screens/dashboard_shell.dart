@@ -69,7 +69,7 @@ class DashboardShell extends ConsumerWidget {
                 ],
               ),
             ),
-            VerticalDivider(width: 1, color: AppColors.outline),
+            VerticalDivider(width: 1, color: AppShapes.hairline),
             Expanded(
               child: Align(
                 alignment: Alignment.topCenter,
@@ -87,7 +87,7 @@ class DashboardShell extends ConsumerWidget {
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
                 border: Border(
-                    top: BorderSide(color: AppColors.outline, width: 2))),
+                    top: BorderSide(color: AppShapes.hairline, width: 1))),
             child: NavigationBar(
               animationDuration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero

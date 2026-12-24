@@ -143,17 +143,17 @@ class _TargetedRoastLockDialogState extends State<TargetedRoastLockDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text('🔥', style: TextStyle(fontSize: 28)),
+                Icon(Icons.local_fire_department_outlined, size: 28, color: AppColors.textPrimary),
                 const SizedBox(width: 8),
                 Text(
-                  'ROAST ATTACK!',
+                  'Roast attack!',
                   style: textTheme.headlineSmall?.copyWith(
                     color: AppColors.neonPurple,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Text('🔥', style: TextStyle(fontSize: 28)),
+                Icon(Icons.local_fire_department_outlined, size: 28, color: AppColors.textPrimary),
               ],
             ),
             const SizedBox(height: 4),
@@ -243,8 +243,8 @@ class _TargetedRoastLockDialogState extends State<TargetedRoastLockDialog> {
               ),
               child: Text(
                 isLocked
-                    ? '🔒 LOCKED (${_remainingSeconds}S)'
-                    : 'OUCH, THAT HURT! (DISMISS)',
+                    ? 'Locked (${_remainingSeconds}s)'
+                    : 'Ouch, that hurt! (dismiss)',
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),

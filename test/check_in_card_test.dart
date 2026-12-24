@@ -173,7 +173,7 @@ void main() {
 
     testWidgets('promises no reward for a bonus day', (tester) async {
       await show(tester, _quest(period: CheckinPeriod.weekly, inPeriod: 2));
-      expect(find.text('LOG BONUS'), findsOneWidget);
+      expect(find.text('Log bonus'), findsOneWidget);
       expect(find.textContaining('+100'), findsNothing);
     });
 
@@ -193,12 +193,13 @@ void main() {
   testWidgets('the quest card offers no check-in on days without one',
       (tester) async {
     await _pump(tester, ChallengeCard(challenge: _quest(restToday: true)));
-    expect(find.text('REST DAY'), findsOneWidget);
-    expect(find.text('CHECK-IN'), findsNothing);
+    expect(find.text('Rest day'), findsOneWidget);
     await _pump(tester, ChallengeCard(challenge: _quest(startsIn: 3)));
-    expect(find.text('SOON'), findsOneWidget);
+    expect(find.text('Soon'), findsOneWidget);
+    // The Quests tab is an overview: checking in happens on Home and in
+    // the quest itself, so no card carries a button for it.
     await _pump(tester, ChallengeCard(challenge: _quest()));
-    expect(find.text('CHECK-IN'), findsOneWidget);
+    expect(find.byType(ElevatedButton), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -209,7 +210,7 @@ void main() {
       await tester.enterText(
           find.byKey(const Key('join-code-field')), 'abcd-efgh');
       await tester.pump();
-      await tester.tap(find.text('FIND QUEST'));
+      await tester.tap(find.text('Find quest'));
       await tester.pumpAndSettle();
       return repo;
     }
@@ -219,14 +220,14 @@ void main() {
       expect(repo.asked, 'ABCDEFGH');
       expect(find.text('Meditate'), findsOneWidget);
       expect(find.textContaining('−25 when missed'), findsOneWidget);
-      expect(find.text('JOIN QUEST'), findsOneWidget);
+      expect(find.text('Join quest'), findsOneWidget);
 
       // Another code: the old preview must not be joinable any more.
       await tester.enterText(
           find.byKey(const Key('join-code-field')), 'abcd-efgj');
       await tester.pump();
       expect(find.text('Meditate'), findsNothing);
-      expect(find.text('FIND QUEST'), findsOneWidget);
+      expect(find.text('Find quest'), findsOneWidget);
     });
 
     testWidgets('a closed quest cannot be joined', (tester) async {
@@ -276,13 +277,13 @@ void main() {
               QuestCheckInCard(challenge: _quest(), doneToday: false),
               const BadgeShelf(badges: [
                 PlayerBadge(
-                    emoji: '🌱',
+                    icon: Icons.eco_outlined,
                     title: 'First step',
                     hint: 'Log',
                     value: 1,
                     goal: 1),
                 PlayerBadge(
-                    emoji: '🤝',
+                    icon: Icons.handshake_outlined,
                     title: 'Better together',
                     hint: 'Friend',
                     value: 450,

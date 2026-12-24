@@ -7,6 +7,7 @@ import 'package:aura_quest/features/home/domain/momentum.dart';
 import 'package:aura_quest/features/profile/domain/badges.dart';
 import 'package:aura_quest/features/profile/domain/profile.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 
 // Wednesday.
 final _today = DateTime.utc(2026, 12, 23);
@@ -161,10 +162,11 @@ void main() {
   });
 
   test('quest symbols read the title, then the kind of goal', () {
-    expect(QuestSymbol.fromTitle('100 push-ups'), '💪');
-    expect(QuestSymbol.fromTitle('Jeden Tag lesen'), '📚');
-    expect(QuestSymbol.of(_quest(title: 'Xyz')), '🏆');
-    expect(QuestSymbol.of(_quest(title: 'Xyz', goal: GoalType.avoid)), '🛡️');
+    expect(QuestSymbol.fromTitle('100 push-ups'), Icons.sports_gymnastics);
+    expect(QuestSymbol.fromTitle('Jeden Tag lesen'), Icons.menu_book_outlined);
+    expect(QuestSymbol.of(_quest(title: 'Xyz')), Icons.flag_outlined);
+    expect(QuestSymbol.of(_quest(title: 'Xyz', goal: GoalType.avoid)),
+        Icons.shield_outlined);
   });
 
   test('badges follow the numbers on the profile', () {

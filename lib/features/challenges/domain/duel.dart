@@ -1,11 +1,14 @@
+import 'package:flutter/material.dart' show IconData, Icons;
+
 /// Free rock-paper-scissors. These models deliberately have no currency fields.
 enum DuelMove {
-  rock('Rock', '✊'),
-  paper('Paper', '✋'),
-  scissors('Scissors', '✌️');
+  rock('Rock', Icons.sports_mma_outlined),
+  paper('Paper', Icons.back_hand_outlined),
+  scissors('Scissors', Icons.content_cut);
 
-  const DuelMove(this.label, this.symbol);
-  final String label, symbol;
+  const DuelMove(this.label, this.icon);
+  final String label;
+  final IconData icon;
   bool beats(DuelMove other) => switch ((this, other)) {
         (rock, scissors) || (scissors, paper) || (paper, rock) => true,
         _ => false,

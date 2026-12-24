@@ -37,7 +37,11 @@ class QuestProgressBar extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final target = challenge.targetValue ?? 0;
     final done = challenge.progressInPeriod >= target && target > 0;
-    final accent = done ? AppColors.neonGreen : AppColors.neonPurple;
+    final accent = done
+        ? AppColors.neonGreen
+        : AppColors.activeType == AppThemeType.neoBrutalist
+            ? AppColors.textPrimary
+            : AppColors.neonPurple;
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     if (AppColors.activeType == AppThemeType.editorial && !compact) {
@@ -308,10 +312,9 @@ class _AddProgressSheetState extends ConsumerState<_AddProgressSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'ADD PROGRESS',
+              'Add progress',
               textAlign: TextAlign.center,
-              style: textTheme.headlineMedium
-                  ?.copyWith(color: AppColors.neonPurple),
+              style: textTheme.headlineSmall,
             ),
             const SizedBox(height: 6),
             Text(
@@ -415,7 +418,7 @@ class _AddProgressSheetState extends ConsumerState<_AddProgressSheet> {
                           strokeWidth: 2, color: AppColors.background),
                     )
                   : const Icon(Icons.add),
-              label: Text(challenge.goalReached ? 'LOG BONUS' : 'LOG IT'),
+              label: Text(challenge.goalReached ? 'Log bonus' : 'Log it'),
             ),
             const SizedBox(height: 8),
           ],
@@ -449,8 +452,8 @@ Future<void> showCorrectEntrySheet(
 
   messenger.showSnackBar(AppSnackBar(
     content: Text(outcome.deleted
-        ? '🗑️ Entry removed'
-        : '✏️ Updated to ${challenge.amountWithUnit(outcome.amount)}'),
+        ? 'Entry removed'
+        : 'Updated to ${challenge.amountWithUnit(outcome.amount)}'),
     backgroundColor: AppColors.neonPurple,
   ));
 }
@@ -553,7 +556,7 @@ class _CorrectEntrySheetState extends ConsumerState<_CorrectEntrySheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'CORRECT ENTRY',
+              'Correct entry',
               textAlign: TextAlign.center,
               style: textTheme.headlineMedium
                   ?.copyWith(color: AppColors.neonPurple),
@@ -596,7 +599,7 @@ class _CorrectEntrySheetState extends ConsumerState<_CorrectEntrySheet> {
                           strokeWidth: 2, color: AppColors.background),
                     )
                   : const Icon(Icons.check),
-              label: const Text('SAVE'),
+              label: const Text('Save'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -612,7 +615,7 @@ class _CorrectEntrySheetState extends ConsumerState<_CorrectEntrySheet> {
                       : Icons.delete_outline,
                   size: 18),
               label: Text(
-                  _confirmingDelete ? 'TAP AGAIN TO DELETE' : 'DELETE ENTRY'),
+                  _confirmingDelete ? 'Tap again to delete' : 'Delete entry'),
             ),
             const SizedBox(height: 8),
           ],

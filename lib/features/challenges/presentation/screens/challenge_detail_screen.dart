@@ -3,10 +3,8 @@ import '../../../../core/text/server_message.dart';
 import 'package:aura_quest/core/widgets/app_states.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/editorial_marks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/widgets/theme_components.dart';
 
 import '../../../../core/realtime/realtime_sync.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -18,6 +16,8 @@ import '../../application/challenge_providers.dart';
 import '../../domain/challenge.dart';
 import '../quest_amount.dart';
 import '../../domain/challenge_timeline.dart';
+import '../../domain/quest_symbol.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../domain/progress_entry.dart';
 import '../../domain/quest_member.dart';
 import '../widgets/benefit_chip.dart';
@@ -148,7 +148,7 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
         // Someone who is already out isn't giving up — they lost a while
         // ago and are only closing the tab. No roast, no guilt trip.
         title: Text(
-          challenge.amIOut ? 'STOP WATCHING?' : 'LEAVE QUEST?',
+          challenge.amIOut ? 'Stop watching?' : 'Leave quest?',
           style: Theme.of(dialogContext)
               .textTheme
               .headlineSmall
@@ -194,7 +194,7 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(
-              challenge.amIOut ? 'KEEP WATCHING' : 'KEEP FIGHTING',
+              challenge.amIOut ? 'Keep watching' : 'Keep fighting',
               style: TextStyle(color: AppColors.accentText),
             ),
           ),
@@ -205,7 +205,7 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
               foregroundColor: Theme.of(context).colorScheme.onError,
               minimumSize: const Size(0, 48),
             ),
-            child: Text('LEAVE QUEST'),
+            child: Text('Leave quest'),
           ),
         ],
       ),
@@ -281,11 +281,8 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
       appBar: AppBar(
         // The quest's own name once it is loaded, so the screen says which
         // quest this is even after scrolling past the header.
-        title: Text(
-          challenge?.title.toUpperCase() ?? 'QUEST DETAILS',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        // The header below carries the name; the bar stays quiet.
+        title: const SizedBox.shrink(),
         actions: [
           if (challenge != null)
             abandoning
@@ -340,7 +337,7 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
               title: 'Quest unavailable',
               message: 'Check your connection and try again.',
               icon: Icons.cloud_off,
-              actionLabel: 'RETRY',
+              actionLabel: 'Try again',
               onAction: _refreshData)
         ]),
         data: (challenges) {
@@ -361,7 +358,7 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen>
                   title: 'Check-ins unavailable',
                   message: 'Check your connection and try again.',
                   icon: Icons.cloud_off,
-                  actionLabel: 'RETRY',
+                  actionLabel: 'Try again',
                   onAction: _refreshData)
             ]),
             data: (checkIns) => RefreshIndicator(
@@ -412,167 +409,187 @@ class _DetailBody extends StatelessWidget {
         child:
             Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child),
       ),
-      child: CustomScrollView(
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            sliver: SliverToBoxAdapter(child: _HeaderCard(challenge)),
-          ),
+        padding: AppSpace.page,
+        children: [
+          _HeaderCard(challenge),
+          const SizedBox(height: AppSpace.xl),
           // Won: the scoreboard goes above everything else, because it
           // is the only thing left to read here.
-          if (challenge.isWon)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child:
-                    _VerdictCard(challenge: challenge, stats: timeline.stats),
-              ),
-            ),
-          // Knocked out but still here: say so once, at the top, instead
-          // of leaving the player to wonder why every button is dead.
-          if (challenge.amIOut)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              sliver: SliverToBoxAdapter(child: _SpectatorCard(challenge)),
-            ),
+          if (challenge.isWon) ...[
+            _VerdictCard(challenge: challenge, stats: timeline.stats),
+            const SizedBox(height: AppSpace.md),
+          ],
+          // Knocked out but still here: say so once, at the top.
+          if (challenge.amIOut) ...[
+            _SpectatorCard(challenge),
+            const SizedBox(height: AppSpace.md),
+          ],
           // Someone bought two hours of silence on you.
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-            sliver: SliverToBoxAdapter(child: _BlackoutCard(challenge)),
-          ),
+          _BlackoutCard(challenge),
           // A lobby waits here with the roster and the START button.
-          if (challenge.isLobby)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              sliver: SliverToBoxAdapter(child: _LobbyCard(challenge)),
-            ),
+          if (challenge.isLobby) _LobbyCard(challenge),
           // Tick-off quests lead with today's check-in.
           if (QuestCheckInCard.appliesTo(challenge))
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child: QuestCheckInCard(
-                  challenge: challenge,
-                  // The timeline already merges check-ins that are waiting
-                  // to sync; the quest itself only knows the server's view.
-                  doneToday: challenge.checkedInToday ||
-                      timeline.days
-                          .any((d) => d.isToday && d.checkedAt != null),
-                ),
-              ),
-            ),
-          // The day-by-day stats are meaningless before a quest starts.
-          if (!challenge.isLobby && !editorial)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              sliver: SliverToBoxAdapter(child: _StatsRow(timeline.stats)),
+            QuestCheckInCard(
+              challenge: challenge,
+              // The timeline already merges check-ins that are waiting
+              // to sync; the quest itself only knows the server's view.
+              doneToday: challenge.checkedInToday ||
+                  timeline.days.any((d) => d.isToday && d.checkedAt != null),
             ),
           // Progress quests lead with their bar and the log button.
           if (challenge.isProgress)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child: _ProgressSection(
-                    challenge: challenge, includeHistory: !editorial),
-              ),
-            ),
+            _ProgressSection(challenge: challenge, includeHistory: false),
           // Negative quests lead with their slip budget.
           if (challenge.isAvoid && !challenge.isLobby)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child: _AvoidSection(challenge: challenge),
-              ),
-            ),
-          if (!challenge.isLobby)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              sliver: SliverToBoxAdapter(child: _StakesSection(challenge)),
-            ),
-          if (!challenge.isLobby)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child: QuestReminderRow(challenge: challenge),
-              ),
-            ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: QuestPartySection(challenge: challenge),
-            ),
-          ),
+            _AvoidSection(challenge: challenge),
           if (!challenge.isLobby) ...[
-            if (editorial)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                sliver: SliverToBoxAdapter(child: _StatsRow(timeline.stats)),
+            const SizedBox(height: AppSpace.md),
+            _QuestNumbers(challenge: challenge, stats: timeline.stats),
+            const SizedBox(height: AppSpace.md),
+            GroupedCard(children: [
+              AppListRow(
+                leading: Icon(Icons.balance_outlined,
+                    size: 22, color: AppColors.textSecondary),
+                title: 'Rules & stakes',
+                value: '+${challenge.auraGain} · −${challenge.auraPenalty}'
+                    ' · ${challenge.strikesUsed}/${challenge.maxStrikes}',
+                chevron: true,
+                onTap: () => _showSheet(context, 'Rules & stakes',
+                    _StakesSection(challenge)),
               ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child: QuestDuelsSection(challenge: challenge),
+              AppListRow(
+                leading: Icon(Icons.calendar_view_month_outlined,
+                    size: 22, color: AppColors.textSecondary),
+                title: 'History',
+                value: '${timeline.stats.missedCount} missed',
+                chevron: true,
+                onTap: () => _showSheet(
+                    context,
+                    'History',
+                    _HistoryGrid(challenge: challenge, timeline: timeline)),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child: QuestActivitySection(challenge: challenge),
-              ),
-            ),
-            if (editorial && challenge.isProgress)
-              SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                  sliver: SliverToBoxAdapter(
-                      child: _ProgressSection(
-                          challenge: challenge, historyOnly: true))),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'TIMELINE',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(color: AppColors.accentText),
-                    ),
-                    const SizedBox(height: 12),
-                    const _Legend(),
-                  ],
+              if (challenge.isProgress)
+                AppListRow(
+                  leading: Icon(Icons.list_alt_outlined,
+                      size: 22, color: AppColors.textSecondary),
+                  title: 'Logged entries',
+                  chevron: true,
+                  onTap: () => _showSheet(context, 'Logged entries',
+                      _ProgressSection(challenge: challenge, historyOnly: true)),
                 ),
-              ),
-            ),
-            // Virtualized 7-column day grid (calendar weeks).
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 56, // grows column count on tablets
-                  mainAxisExtent:
-                      32 + MediaQuery.textScalerOf(context).scale(30),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => _DayCell(
-                    day: timeline.days[index],
-                    challenge: challenge,
-                  ),
-                  childCount: timeline.days.length,
-                ),
-              ),
-            ),
+              QuestReminderRow(challenge: challenge),
+            ]),
           ],
-          const SliverPadding(
-            padding: EdgeInsets.only(bottom: 32),
-            sliver: SliverToBoxAdapter(child: SizedBox.shrink()),
-          ),
+          QuestPartySection(challenge: challenge),
+          if (!challenge.isLobby) ...[
+            QuestDuelsSection(challenge: challenge),
+            // A solo quest's activity is only your own check-ins, which
+            // the history already shows.
+            if (challenge.memberCount > 1)
+              QuestActivitySection(challenge: challenge),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// Opens one of the quest's deeper levels in a sheet.
+void _showSheet(BuildContext context, String title, Widget child) {
+  showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    builder: (sheetContext) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: .7,
+      maxChildSize: .95,
+      builder: (context, controller) => ListView(
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(
+            AppSpace.gutter, 0, AppSpace.gutter, AppSpace.xxl),
+        children: [
+          Text(title, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: AppSpace.lg),
+          child,
+        ],
+      ),
+    ),
+  );
+}
+
+/// The three numbers worth a glance: hit rate, current streak and the
+/// quest's Aura, which opens the perks.
+class _QuestNumbers extends StatelessWidget {
+  const _QuestNumbers({required this.challenge, required this.stats});
+
+  final Challenge challenge;
+  final ChallengeStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final rate = stats.successRate;
+    final unitWord = stats.unit.endsWith('s')
+        ? stats.unit.substring(0, stats.unit.length - 1)
+        : stats.unit;
+    return StatRow(stats: [
+      StatItem(rate == null ? '–' : '${(rate * 100).round()}%', 'hit rate',
+          semanticValue: rate == null
+              ? 'no'
+              : '${stats.doneCount} of ${stats.accountableCount} ${stats.unit},'),
+      StatItem('${stats.currentStreak}', '$unitWord streak'),
+      StatItem('${challenge.myAura}', challenge.amIOut ? 'Aura' : 'Aura · Perks',
+          valueWidget: AuraAmount(challenge.myAura,
+              style: Theme.of(context).textTheme.headlineSmall),
+          onTap: challenge.amIOut
+              ? null
+              : () => ChallengeShopSheet.show(context, challenge)),
+    ]);
+  }
+}
+
+/// Every day of the quest, in calendar weeks, with the full numbers.
+class _HistoryGrid extends StatelessWidget {
+  const _HistoryGrid({required this.challenge, required this.timeline});
+
+  final Challenge challenge;
+  final ChallengeTimeline timeline;
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = timeline.stats;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Best streak ${stats.longestStreak} · ${stats.missedCount} ${stats.unit} missed'
+          ' · ${stats.doneCount}/${stats.accountableCount} ${stats.unit} done',
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppSpace.md),
+        const _Legend(),
+        const SizedBox(height: AppSpace.md),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 56,
+            mainAxisExtent: 32 + MediaQuery.textScalerOf(context).scale(30),
+            mainAxisSpacing: AppSpace.sm,
+            crossAxisSpacing: AppSpace.sm,
+          ),
+          itemCount: timeline.days.length,
+          itemBuilder: (context, index) =>
+              _DayCell(day: timeline.days[index], challenge: challenge),
+        ),
+      ],
     );
   }
 }
@@ -642,7 +659,7 @@ class _BlackoutCardState extends ConsumerState<_BlackoutCard> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('🌑', style: TextStyle(fontSize: 20)),
+          Icon(Icons.dark_mode_outlined, size: 20, color: AppColors.textPrimary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -652,7 +669,7 @@ class _BlackoutCardState extends ConsumerState<_BlackoutCard> {
                   children: [
                     Expanded(
                       child: Text(
-                        'BLACKOUT',
+                        'Blackout',
                         style: textTheme.headlineSmall?.copyWith(
                           color: AppColors.neonPurple,
                           fontSize: 16,
@@ -711,7 +728,7 @@ class _SpectatorCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('☠️', style: TextStyle(fontSize: 20)),
+          Icon(Icons.heart_broken_outlined, size: 20, color: AppColors.textPrimary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -833,11 +850,12 @@ class _VerdictCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Text(won ? '🏆' : '☠️', style: const TextStyle(fontSize: 22)),
+              Icon(won ? Icons.emoji_events_outlined : Icons.heart_broken_outlined,
+                  size: 22, color: AppColors.textPrimary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  won ? 'QUEST COMPLETE' : 'QUEST LOST',
+                  won ? 'Quest complete' : 'Quest lost',
                   style: textTheme.headlineSmall
                       ?.copyWith(color: accent, fontSize: 17),
                 ),
@@ -860,9 +878,9 @@ class _VerdictCard extends ConsumerWidget {
                   label: stats.unit.toUpperCase(),
                   value: '${stats.doneCount}/${stats.accountableCount}'),
               _VerdictFigure(
-                  label: 'BEST STREAK', value: '${stats.longestStreak}'),
+                  label: 'Best streak', value: '${stats.longestStreak}'),
               _VerdictFigure(
-                label: 'STRIKES',
+                label: 'Strikes',
                 value: '${challenge.strikesUsed}/${challenge.maxStrikes}',
               ),
             ],
@@ -874,7 +892,7 @@ class _VerdictCard extends ConsumerWidget {
                 color: AppColors.textSecondary.withValues(alpha: 0.2)),
             const SizedBox(height: 14),
             Text(
-              'FINAL STANDING',
+              'Final standing',
               style: textTheme.labelMedium?.copyWith(
                 color: AppColors.textSecondary,
                 letterSpacing: 1,
@@ -890,8 +908,10 @@ class _VerdictCard extends ConsumerWidget {
                     SizedBox(
                       width: 26,
                       child: Text(
-                        switch (i) { 0 => '🥇', 1 => '🥈', 2 => '🥉', _ => '' },
-                        style: const TextStyle(fontSize: 13),
+                        '${i + 1}',
+                        style: textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textSecondary),
                       ),
                     ),
                     Expanded(
@@ -934,7 +954,7 @@ class _VerdictCard extends ConsumerWidget {
                     const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
               icon: const Icon(Icons.delete_outline, size: 16),
-              label: const Text('REMOVE FROM MY LIST'),
+              label: const Text('Remove from my list'),
             ),
           ),
         ],
@@ -992,7 +1012,6 @@ class _HeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final editorial = AppColors.activeType == AppThemeType.editorial;
 
     final today = DateTime.now().toUtc();
     final ended = !challenge.isEndless && !today.isBefore(challenge.endsAt);
@@ -1000,170 +1019,71 @@ class _HeaderCard extends StatelessWidget {
     // "Day X of Y" — clamped so pre-start shows 0 and post-end shows Y.
     final dayNumber = (today.difference(challenge.startsOn).inDays + 1)
         .clamp(0, challenge.durationDays);
-    final progress = dayNumber / challenge.durationDays;
 
-    return Container(
-      padding: editorial ? EdgeInsets.zero : const EdgeInsets.all(20),
-      decoration: editorial
-          ? null
-          : AppColors.panelDecoration(
-              accent: ended ? AppColors.textSecondary : AppColors.neonYellow,
-              glow: !ended,
-            ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (ended) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: AppColors.panelDecoration(
-                accent: AppColors.danger,
-                fill: AppColors.danger.withValues(alpha: 0.15),
-                radius: 8.0,
-                isDanger: true,
+    // Everything about time in one line instead of three.
+    final facts = <String>[
+      if (challenge.mode == QuestMode.coop) 'Co-op',
+      if (challenge.mode == QuestMode.versus) 'Versus',
+      if (challenge.isLastManStanding) 'Last Man Standing',
+      if (challenge.checkinPeriod != CheckinPeriod.daily)
+        '${challenge.checkinsPerPeriod}× a '
+            '${challenge.checkinPeriod == CheckinPeriod.weekly ? 'week' : 'month'}',
+      if (challenge.isEndless)
+        challenge.isOver
+            ? 'Over'
+            : 'Day ${challenge.runningDays}, no end date'
+      else if (ended)
+        'Ended ${_date(lastDay)}'
+      else if (!challenge.hasStarted)
+        'Starts ${_date(challenge.startsOn)}'
+      else
+        'Day $dayNumber of ${challenge.durationDays}',
+      if (!ended && challenge.hasStarted && !challenge.isEndless)
+        challenge.daysLeft <= 1
+            ? 'ends today'
+            : '${challenge.daysLeft} days left',
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            QuestIconBox(QuestSymbol.of(challenge), size: 52, muted: ended),
+            const SizedBox(width: AppSpace.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(challenge.title,
+                        style: textTheme.headlineMedium),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Tooltip(
+                    message: challenge.isEndless
+                        ? 'Since ${_date(challenge.startsOn)}'
+                        : '${_date(challenge.startsOn)} to ${_date(lastDay)}',
+                    child: Text(facts.join(' · '),
+                        style: textTheme.bodyMedium
+                            ?.copyWith(color: AppColors.textSecondary)),
+                  ),
+                ],
               ),
-              child: Text(
-                'QUEST ENDED',
-                style: textTheme.bodySmall?.copyWith(
-                  color: AppColors.danger,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
-                ),
-              ),
             ),
-            const SizedBox(height: 12),
           ],
+        ),
+        if (challenge.description.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.md),
           Text(
-            challenge.title,
-            style: editorial
-                ? textTheme.headlineLarge
-                : textTheme.headlineMedium
-                    ?.copyWith(color: AppColors.warningText),
+            challenge.description,
+            style:
+                textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
-          if (challenge.description.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              challenge.description,
-              style: textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.textSecondary),
-            ),
-          ],
-          // Owned gear is shown down with the shop, where it belongs.
-          const SizedBox(height: 16),
-
-          // Schedule row: endless quests show a start + running-days
-          // pill; fixed quests show the start → end range.
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Icon(
-                  challenge.isEndless
-                      ? Icons.all_inclusive
-                      : Icons.calendar_month,
-                  size: 16,
-                  color: AppColors.neonCyan),
-              const SizedBox(width: 6),
-              Text(
-                challenge.isEndless
-                    ? 'Since ${_date(challenge.startsOn)}'
-                    : '${_date(challenge.startsOn)}  →  ${_date(lastDay)}',
-                style: textTheme.bodyMedium,
-              ),
-              Text(
-                ended ? 'over' : challenge.timeLeftLabel,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: ended ? AppColors.textSecondary : AppColors.accentText,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          if (challenge.checkinPeriod != CheckinPeriod.daily) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(Icons.repeat, size: 16, color: AppColors.socialText),
-                const SizedBox(width: 6),
-                Flexible(
-                    child: Text(
-                  '${challenge.checkinsPerPeriod}x per '
-                  '${challenge.checkinPeriod == CheckinPeriod.weekly ? 'week' : 'month'}',
-                  style: textTheme.bodyMedium
-                      ?.copyWith(color: AppColors.socialText),
-                )),
-              ],
-            ),
-          ],
-          const SizedBox(height: 16),
-
-          // Endless quests have no finish line — they just count up.
-          if (challenge.isEndless)
-            Row(
-              children: [
-                Icon(Icons.local_fire_department,
-                    size: 16, color: AppColors.warningText),
-                const SizedBox(width: 6),
-                Text(
-                  // How long it ran is not known here once it is over.
-                  challenge.isOver
-                      ? 'This quest is over'
-                      : 'Running for ${challenge.runningDays} '
-                          'day${challenge.runningDays == 1 ? '' : 's'}',
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            )
-          else if (editorial)
-            Text('Day $dayNumber of ${challenge.durationDays}',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: AppColors.textSecondary))
-          else ...[
-            // Progress: Day X of Y with an animated bar.
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                Text('PROGRESS',
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: AppColors.textSecondary)),
-                Text(
-                  'Day $dayNumber of ${challenge.durationDays}',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (editorial)
-              EditorialProgressTrack(value: progress, compact: true)
-            else
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: progress),
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : AppDurations.slow,
-                curve: AppCurves.emphasizedOut,
-                builder: (context, value, _) => ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: value,
-                    minHeight: 8,
-                    color:
-                        ended ? AppColors.textSecondary : AppColors.neonYellow,
-                    backgroundColor: AppColors.surfaceLight,
-                  ),
-                ),
-              ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }
@@ -1184,7 +1104,7 @@ class _LobbyCard extends ConsumerWidget {
     if (!context.mounted) return;
     if (ok) {
       messenger.showSnackBar(AppSnackBar(
-        content: Text('🏁 "${challenge.title}" is on — good luck.'),
+        content: Text('"${challenge.title}" is on. Good luck.'),
         backgroundColor: AppColors.neonGreen,
       ));
     } else {
@@ -1215,7 +1135,7 @@ class _LobbyCard extends ConsumerWidget {
             children: [
               Icon(Icons.hourglass_top, size: 18, color: AppColors.warningText),
               const SizedBox(width: 8),
-              Text('WAITING TO START',
+              Text('Waiting to start',
                   style: textTheme.headlineSmall
                       ?.copyWith(color: AppColors.warningText)),
             ],
@@ -1252,7 +1172,7 @@ class _LobbyCard extends ConsumerWidget {
                             strokeWidth: 2, color: AppColors.background),
                       )
                     : const Icon(Icons.play_arrow),
-                label: const Text('START QUEST'),
+                label: const Text('Start quest'),
               ),
             ),
           ],
@@ -1390,31 +1310,19 @@ class _ProgressSection extends ConsumerWidget {
                                           : Icons.lock)),
                               size: 18),
                           label: Text(blackout != null
-                              ? 'BLACKED OUT · ${blackout.remainingLabel} LEFT'
+                              ? 'Blacked out · ${blackout.remainingLabel} left'
                               : (challenge.amIOut
-                                  ? 'WATCHING ONLY'
-                                  : (done ? 'TARGET REACHED' : 'QUEST OVER'))),
+                                  ? 'Watching only'
+                                  : (done ? 'Target reached' : 'Quest over'))),
                         )
                       : challenge.isClock
                           ? ClockControls(challenge: challenge)
-                          : ElevatedButton.icon(
+                          : MainActionButton(
+                              key: const ValueKey('quest-add-progress'),
                               onPressed: () =>
                                   showAddProgressSheet(context, ref, challenge),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.activeType ==
-                                        AppThemeType.editorial
-                                    ? AppColors.neonPink
-                                    : done
-                                        ? AppColors.neonGreen
-                                        : AppColors.neonPurple,
-                                foregroundColor: AppColors.activeType ==
-                                        AppThemeType.editorial
-                                    ? AppColors.onAccent
-                                    : AppColors.background,
-                                minimumSize: const Size(0, 48),
-                              ),
-                              icon: const Icon(Icons.add),
-                              label: Text(done ? 'LOG MORE' : 'ADD PROGRESS'),
+                              icon: Icons.add,
+                              label: done ? 'Log more' : 'Add progress',
                             ),
                 ),
               ],
@@ -1679,7 +1587,7 @@ class _AvoidSection extends ConsumerWidget {
                                 : Icons.lock,
                             size: 18),
                         label: Text(
-                            challenge.amIOut ? 'WATCHING ONLY' : 'QUEST OVER'),
+                            challenge.amIOut ? 'Watching only' : 'Quest over'),
                       )
                     : SlipButton(
                         challenge: challenge,
@@ -1715,7 +1623,7 @@ class _AvoidSection extends ConsumerWidget {
                     minimumSize: const Size(0, 48),
                   ),
                   icon: const Icon(Icons.undo, size: 16),
-                  label: const Text('UNDO'),
+                  label: const Text('Undo'),
                 ),
               ],
             ],
@@ -1763,9 +1671,8 @@ class _CumulativeTotals extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 label,
-                style: textTheme.labelSmall?.copyWith(
+                style: textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
-                  letterSpacing: 0.5,
                 ),
               ),
             ],
@@ -1783,10 +1690,9 @@ class _CumulativeTotals extends StatelessWidget {
               Icon(Icons.insights, size: 16, color: AppColors.successText),
               const SizedBox(width: 6),
               Text(
-                challenge.isClock ? 'TOTAL TIME' : 'TOTALS',
-                style: textTheme.labelMedium?.copyWith(
-                  color: AppColors.successText,
-                  letterSpacing: 1,
+                challenge.isClock ? 'Total time' : 'Totals',
+                style: textTheme.titleSmall?.copyWith(
+                  color: AppColors.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1799,13 +1705,13 @@ class _CumulativeTotals extends StatelessWidget {
               // A clock quest is asked "how long today?" first; a reps
               // quest is asked "how much ever?" first.
               if (challenge.isClock) ...[
-                tile('TODAY', totals.today, lead: true),
-                tile('THIS WEEK', totals.thisWeek),
-                tile('THIS MONTH', totals.thisMonth),
+                tile('Today', totals.today, lead: true),
+                tile('This week', totals.thisWeek),
+                tile('This month', totals.thisMonth),
               ] else ...[
-                tile('ALL-TIME', totals.lifetime, lead: true),
-                tile('THIS MONTH', totals.thisMonth),
-                tile('THIS WEEK', totals.thisWeek),
+                tile('All time', totals.lifetime, lead: true),
+                tile('This month', totals.thisMonth),
+                tile('This week', totals.thisWeek),
               ],
             ],
           ),
@@ -1883,7 +1789,7 @@ class _StakesSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'STAKES',
+          'Stakes',
           style:
               textTheme.headlineSmall?.copyWith(color: AppColors.warningText),
         ),
@@ -2029,7 +1935,7 @@ class _GearShopRow extends StatelessWidget {
                     const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
               icon: const Icon(Icons.storefront_outlined, size: 16),
-              label: const Text('PERKS'),
+              label: const Text('Perks'),
             ),
           ],
         ),
@@ -2046,120 +1952,6 @@ class _GearShopRow extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────
-// Stats: success rate, streaks, missed days
-// ─────────────────────────────────────────────────────────────────
-class _StatsRow extends StatelessWidget {
-  const _StatsRow(this.stats);
-
-  final ChallengeStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final rate = stats.successRate;
-    // Equal heights even when one detail line wraps ("11/12 days").
-    return IntrinsicHeight(
-        child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _StatTile(
-          label: 'SUCCESS',
-          value: rate == null ? '-' : '${(rate * 100).round()}%',
-          detail: '${stats.doneCount}/${stats.accountableCount} ${stats.unit}',
-          accent: AppColors.neonGreen,
-          color: AppColors.successText,
-          icon: Icons.percent,
-        ),
-        const SizedBox(width: 10),
-        _StatTile(
-          label: 'STREAK',
-          value: '${stats.currentStreak}',
-          detail: 'streak',
-          accent: AppColors.neonCyan,
-          color: AppColors.accentText,
-          icon: Icons.local_fire_department,
-        ),
-        const SizedBox(width: 10),
-        _StatTile(
-          label: 'BEST',
-          value: '${stats.longestStreak}',
-          detail: 'best streak',
-          accent: AppColors.neonYellow,
-          color: AppColors.warningText,
-          icon: Icons.emoji_events,
-        ),
-        const SizedBox(width: 10),
-        _StatTile(
-          label: 'MISSED',
-          value: '${stats.missedCount}',
-          detail: '${stats.unit} missed',
-          accent: AppColors.danger,
-          color: AppColors.danger,
-          icon: Icons.heart_broken,
-        ),
-      ],
-    ));
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.label,
-    required this.value,
-    required this.detail,
-    required this.accent,
-    required this.color,
-    required this.icon,
-  });
-
-  final String label;
-  final String value;
-  final String detail;
-
-  /// Bright — draws the tile's edge.
-  final Color accent;
-
-  /// Readable — the icon and the number sitting inside it.
-  final Color color;
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        decoration: AppColors.panelDecoration(accent: accent),
-        child: Column(
-          children: [
-            ThemeIcon(icon: icon, matrixChar: '[S]', color: color, size: 16),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: textTheme.titleLarge?.copyWith(
-                color: color,
-                // Four tiles side by side — tabular digits keep them
-                // from shifting as the numbers grow.
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              detail,
-              textAlign: TextAlign.center,
-              style: textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -2370,7 +2162,7 @@ class _DayDetailsSheetState extends ConsumerState<_DayDetailsSheet> {
     messenger.showSnackBar(AppSnackBar(
       content: Text(day.isBonus
           ? 'Bonus recorded. Goal already met — extra effort, no extra Aura or XP.'
-          : '⚡ +$gained Aura! Quest checked in.'),
+          : '+$gained Aura. Checked in.'),
       backgroundColor: AppColors.neonGreen,
     ));
   }
@@ -2475,7 +2267,7 @@ class _DayDetailsSheetState extends ConsumerState<_DayDetailsSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text('🌑', style: TextStyle(fontSize: 14)),
+                Icon(Icons.dark_mode_outlined, size: 14, color: AppColors.textPrimary),
                 const SizedBox(width: 6),
                 Text(
                   'Blacked out — ${blackout.remainingLabel} left',
@@ -2511,8 +2303,8 @@ class _DayDetailsSheetState extends ConsumerState<_DayDetailsSheet> {
                       )
                     : const Icon(Icons.bolt),
                 label: Text(day.isBonus
-                    ? 'LOG BONUS'
-                    : 'CHECK IN NOW  (+${widget.challenge.auraGain})'),
+                    ? 'Log bonus'
+                    : 'Check in now  (+${widget.challenge.auraGain})'),
               ),
             ),
           ],
