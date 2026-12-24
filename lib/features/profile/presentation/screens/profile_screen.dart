@@ -841,8 +841,8 @@ class _TrophyRoomState extends ConsumerState<_TrophyRoom> {
               children: [
                 Text(
                   'Trophies',
-                  style: textTheme.headlineSmall
-                      ?.copyWith(color: AppColors.warningText),
+                  style: textTheme.titleLarge
+                      ?.copyWith(color: AppColors.textPrimary),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1160,7 +1160,7 @@ class _ModeOptionCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              mode.displayName.toUpperCase(),
+              mode.displayName,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,

@@ -49,7 +49,8 @@ class SectionHeader extends StatelessWidget {
             ),
           ),
           if (trailing != null)
-            Flexible(
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180),
               child: Text(trailing!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

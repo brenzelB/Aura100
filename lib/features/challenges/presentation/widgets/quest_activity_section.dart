@@ -43,7 +43,7 @@ class _QuestActivitySectionState extends ConsumerState<QuestActivitySection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('Activity', top: 0),
+        const SectionHeader('Activity'),
         activityAsync.when(
           // Auto-refresh reloads this; don't flash a spinner over the
           // feed that's already on screen.

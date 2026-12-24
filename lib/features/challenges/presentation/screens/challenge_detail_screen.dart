@@ -1234,10 +1234,10 @@ class _ProgressSection extends ConsumerWidget {
                     children: [
                       Text(
                         challenge.checkinPeriod.currentLabel,
-                        style: textTheme.headlineSmall?.copyWith(
+                        style: textTheme.titleLarge?.copyWith(
                           color: done
                               ? AppColors.successText
-                              : AppColors.neonPurple,
+                              : AppColors.textPrimary,
                         ),
                       ),
                       const Spacer(),
@@ -1534,7 +1534,7 @@ class _AvoidSection extends ConsumerWidget {
             children: [
               Text(
                 challenge.checkinPeriod.currentLabel,
-                style: textTheme.headlineSmall?.copyWith(color: color),
+                style: textTheme.titleLarge?.copyWith(color: color),
               ),
               const Spacer(),
               if (!broken && challenge.dailyAllowance > 0)

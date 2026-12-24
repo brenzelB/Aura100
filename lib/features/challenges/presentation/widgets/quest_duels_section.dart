@@ -35,7 +35,6 @@ class QuestDuelsSection extends ConsumerWidget {
       children: [
         SectionHeader(
           'Duels',
-          top: 0,
           trailing: todayCount == 0 ? 'None today' : '$todayCount today',
         ),
         for (final duel in duels.take(3))

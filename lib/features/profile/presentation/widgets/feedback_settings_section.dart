@@ -43,8 +43,8 @@ class _FeedbackSettingsSectionState
         Text('Sound & feel',
             style: Theme.of(context)
                 .textTheme
-                .headlineSmall
-                ?.copyWith(color: AppColors.accentText)),
+                .titleLarge
+                ?.copyWith(color: AppColors.textPrimary)),
         const SizedBox(height: 6),
         Text('Checked off. Well earned. Saved on this device.',
             style: Theme.of(context)

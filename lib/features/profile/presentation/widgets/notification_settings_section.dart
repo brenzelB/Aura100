@@ -128,7 +128,7 @@ class _NotificationSettingsSectionState
       children: [
         Text(
           'Notifications',
-          style: textTheme.headlineSmall?.copyWith(color: AppColors.accentText),
+          style: textTheme.titleLarge?.copyWith(color: AppColors.textPrimary),
         ),
         const SizedBox(height: 6),
         Text(

@@ -75,8 +75,8 @@ class _ActivityHeatmapState extends ConsumerState<ActivityHeatmap> {
             children: [
               Text(
                 'The year',
-                style: textTheme.headlineSmall
-                    ?.copyWith(color: AppColors.accentText),
+                style: textTheme.titleLarge
+                    ?.copyWith(color: AppColors.textPrimary),
               ),
               const SizedBox(width: 8),
               Expanded(
