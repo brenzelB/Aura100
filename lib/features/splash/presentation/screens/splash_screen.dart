@@ -60,7 +60,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             const SizedBox(height: 32),
             Text(
-              'AURA QUEST',
+              'Aura Quest',
               style: Theme.of(context)
                   .textTheme
                   .displaySmall

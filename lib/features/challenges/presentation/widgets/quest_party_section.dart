@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/text/dates.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../../../core/theme/motion.dart';
 import '../../../../core/widgets/aura_avatar.dart';
 import '../../../friends/application/friends_providers.dart';
@@ -46,7 +48,7 @@ class _QuestPartySectionState extends ConsumerState<QuestPartySection> {
     if (!success) return; // error → surfaced by ref.listen below
 
     messenger.showSnackBar(AppSnackBar(
-      content: Text('👉 @${member.username} got poked!'),
+      content: Text('@${member.username} got poked.'),
       backgroundColor: AppColors.neonPink,
     ));
   }
@@ -69,7 +71,7 @@ class _QuestPartySectionState extends ConsumerState<QuestPartySection> {
     if (!success) return; // error → ref.listen
 
     messenger.showSnackBar(AppSnackBar(
-      content: Text('📨 Invite sent to @$username!'),
+      content: Text('Invite sent to @$username.'),
       backgroundColor: AppColors.neonGreen,
     ));
   }
@@ -97,75 +99,50 @@ class _QuestPartySectionState extends ConsumerState<QuestPartySection> {
     listenErrors(nudgeControllerProvider(widget.challenge.id));
     listenErrors(inviteControllerProvider(widget.challenge.id));
 
+    final canShareCode = !widget.challenge.isOver &&
+        !(widget.challenge.isLastManStanding && !widget.challenge.isLobby) &&
+        !widget.challenge.isPastEnd;
+    final memberCount = membersAsync.valueOrNull?.length ??
+        widget.challenge.memberCount;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 16,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              AppColors.activeType == AppThemeType.editorial
-                  ? 'Participants'
-                  : 'PARTY',
-              style: textTheme.headlineSmall?.copyWith(
-                  color: AppColors.activeType == AppThemeType.editorial
-                      ? AppColors.textPrimary
-                      : AppColors.neonPink),
-            ),
-            OutlinedButton.icon(
+        SectionHeader(
+          'Party',
+          trailing: memberCount > 1 ? '$memberCount players' : null,
+          actions: [
+            IconButton(
+              tooltip: 'Invite a friend',
               // Out of the running: no bringing in reinforcements either.
               onPressed: widget.challenge.amIOut
                   ? null
                   : () =>
                       _showInviteDialog(membersAsync.valueOrNull ?? const []),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.warningText,
-                disabledForegroundColor: AppColors.textSecondary,
-                side: BorderSide(
-                    color: widget.challenge.amIOut
-                        ? AppColors.textSecondary.withValues(alpha: 0.4)
-                        : AppColors.neonYellow.withValues(alpha: 0.6)),
-                minimumSize: const Size(0, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                textStyle:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              icon: const Icon(Icons.person_add, size: 16),
-              label: const Text('INVITE'),
+              icon: const Icon(Icons.person_add_alt_outlined, size: 22),
             ),
             // Nobody has to know a username for this one. Closed for the
             // same quests the server would refuse a code for.
-            if (!widget.challenge.isOver &&
-                !(widget.challenge.isLastManStanding &&
-                    !widget.challenge.isLobby) &&
-                !(widget.challenge.isPastEnd))
-              TextButton.icon(
+            if (canShareCode)
+              IconButton(
+                tooltip: 'Share join code',
                 onPressed: () => QuestCodeSheet.show(context, widget.challenge),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  textStyle: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-                icon: const Icon(Icons.key, size: 16),
-                label: const Text('SHARE CODE'),
+                icon: const Icon(Icons.key_outlined, size: 22),
               ),
           ],
         ),
         // Say what the order means. A numbered list with no stated
         // measure invites everyone to assume it is the one they care
         // about, and then to call the standings broken.
-        if (widget.challenge.isClock)
+        if (widget.challenge.isClock && memberCount > 1)
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
             child: Text(
               'Ranked by this week',
               style: textTheme.bodySmall
-                  ?.copyWith(color: AppColors.textSecondary, fontSize: 12),
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
           ),
-        const SizedBox(height: 12),
         membersAsync.when(
           // Keep the party on screen through the 8s auto-refresh.
           skipLoadingOnReload: true,
@@ -221,25 +198,45 @@ class _QuestPartySectionState extends ConsumerState<QuestPartySection> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _VersusScoreboard(red: red, blue: blue),
-                  const SizedBox(height: 14),
-                  _TeamLabel('TEAM RED', color: AppColors.danger),
-                  const SizedBox(height: 8),
-                  for (final member in red)
-                    tile(member, teamColor: AppColors.danger),
-                  const SizedBox(height: 6),
-                  _TeamLabel('TEAM BLUE', color: AppColors.neonCyan),
-                  const SizedBox(height: 8),
-                  for (final member in blue)
-                    tile(member, teamColor: AppColors.neonCyan),
+                  const SizedBox(height: AppSpace.lg),
+                  _TeamLabel('Team red', color: AppColors.danger),
+                  const SizedBox(height: AppSpace.sm),
+                  GroupedCard(children: [
+                    for (final member in red)
+                      tile(member, teamColor: AppColors.danger),
+                  ]),
+                  const SizedBox(height: AppSpace.lg),
+                  _TeamLabel('Team blue', color: AppColors.neonCyan),
+                  const SizedBox(height: AppSpace.sm),
+                  GroupedCard(children: [
+                    for (final member in blue)
+                      tile(member, teamColor: AppColors.neonCyan),
+                  ]),
                 ],
               );
             }
 
+            // Alone in the quest: no roster of one, just the way to
+            // bring someone in.
+            if (members.length <= 1 &&
+                members.every((m) => m.isMe) &&
+                !widget.challenge.isLobby) {
+              return AppCard(
+                child: Text(
+                  'Just you so far. Invite a friend or share the join code '
+                  'to make it a party.',
+                  style: textTheme.bodyMedium
+                      ?.copyWith(color: AppColors.textSecondary),
+                ),
+              );
+            }
             return Column(
               children: [
                 if (widget.challenge.mode == QuestMode.coop)
                   const _CoopBanner(),
-                for (final member in members) tile(member),
+                GroupedCard(children: [
+                  for (final member in members) tile(member),
+                ]),
               ],
             );
           },
@@ -276,7 +273,7 @@ class _CoopBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'ONE FOR ALL — if anyone misses, the whole party pays. '
+              'One for all: if anyone misses, the whole party pays. '
               'A Streak Shield saves everyone. If one falls, all fall.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
@@ -451,7 +448,7 @@ class _InviteDialogState extends ConsumerState<_InviteDialog> {
         side: BorderSide(color: AppColors.neonYellow.withValues(alpha: 0.5)),
       ),
       title: Text(
-        'INVITE A FRIEND',
+        'Invite a friend',
         style: textTheme.headlineSmall?.copyWith(color: AppColors.warningText),
       ),
       content: SizedBox(
@@ -506,7 +503,7 @@ class _InviteDialogState extends ConsumerState<_InviteDialog> {
             Divider(color: AppColors.surfaceLight),
             const SizedBox(height: 8),
             Text(
-              'OR BY USERNAME',
+              'Or by username',
               style: textTheme.bodySmall
                   ?.copyWith(color: AppColors.textSecondary, fontSize: 12),
             ),
@@ -523,11 +520,11 @@ class _InviteDialogState extends ConsumerState<_InviteDialog> {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child:
-              Text('CANCEL', style: TextStyle(color: AppColors.textSecondary)),
+              Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
         ),
         ElevatedButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text('INVITE'),
+          child: const Text('Invite'),
         ),
       ],
     );
@@ -612,356 +609,215 @@ class _MemberTile extends ConsumerWidget {
   final VoidCallback onNudge;
   final VoidCallback? onDuel;
 
-  /// Versus quests colour the avatar ring by team (owner crown stays).
+  /// Versus quests colour the avatar ring by team.
   final Color? teamColor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final statusColor =
-        member.doneThisPeriod ? AppColors.neonGreen : AppColors.textSecondary;
+        member.doneThisPeriod ? AppColors.successText : AppColors.textSecondary;
+    final canAct = !member.isMe &&
+        !member.isOut &&
+        !member.isWinner &&
+        !challenge.amIOut;
 
-    // Eliminated players (Last Man Standing) fade out and lose their
-    // action buttons; the winner keeps a golden glow.
-    final tile = Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: member.isWinner
-              ? AppColors.neonYellow
-              : (member.isMe
-                  ? AppColors.neonCyan.withValues(alpha: 0.5)
-                  : AppColors.surfaceLight),
-        ),
-      ),
+    final status = challenge.isProgress
+        ? challenge.progressLabel(
+            member.progressInPeriod, challenge.targetValue ?? 0)
+        : member.doneThisPeriod
+            ? 'Checked in'
+            : '${member.checkinsThisPeriod} this '
+                '${challenge.checkinPeriod == CheckinPeriod.daily ? 'day' : challenge.checkinPeriod == CheckinPeriod.weekly ? 'week' : 'month'}';
+
+    final tile = Padding(
+      padding: AppSpace.row,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              // Standing, where the party is a ranking. The leader is
-              // worth marking; everyone else just needs a number.
               if (rank != null) ...[
                 SizedBox(
-                  width: 22,
-                  child: Text(
-                    '$rank',
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: rank == 1
-                          ? AppColors.neonYellow
-                          : AppColors.textSecondary,
-                    ),
-                  ),
+                  width: 20,
+                  child: Text('$rank',
+                      textAlign: TextAlign.center,
+                      style: textTheme.titleSmall?.copyWith(
+                          color: rank == 1
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary)),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.sm),
               ],
-              // Avatar; team colour wins, otherwise gold for the owner.
               AuraAvatar(
                 emoji: member.avatarEmoji,
                 username: member.username,
                 size: 40,
-                color: teamColor ??
-                    (member.isOwner
-                        ? AppColors.neonYellow
-                        : AppColors.textSecondary),
+                color: teamColor,
               ),
-              const SizedBox(width: 12),
-
-              // Only the NAME shares the top row with the buttons. The
-              // status line and the bar sit on their own full-width rows
-              // below — otherwise 48dp touch targets would squeeze this
-              // column so hard that even a 7-letter name gets clipped.
+              const SizedBox(width: AppSpace.md),
               Expanded(
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
-                        '@${member.username}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodyLarge
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                    Row(children: [
+                      Flexible(
+                        child: Text('@${member.username}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleMedium),
                       ),
-                    ),
-                    if (member.isOwner) ...[
-                      const SizedBox(width: 6),
-                      const Text('👑', style: TextStyle(fontSize: 13)),
-                    ],
-                    // Owned emblems (Title Badge, Aura Lord) — the real
-                    // visual badge, right by the name.
-                    for (final title in Benefit.ownedTitles(member.gear)) ...[
-                      const SizedBox(width: 5),
-                      TitleEmblem(title: title, dense: true),
-                    ],
-                    if (member.isMe) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        'YOU',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.accentText,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
+                      if (member.isOwner) ...[
+                        const SizedBox(width: AppSpace.xs),
+                        Tooltip(
+                          message: 'Quest owner',
+                          child: Icon(Icons.workspace_premium_outlined,
+                              size: 16, color: AppColors.warningText),
                         ),
+                      ],
+                      for (final title in Benefit.ownedTitles(member.gear)) ...[
+                        const SizedBox(width: AppSpace.xs),
+                        TitleEmblem(title: title, dense: true),
+                      ],
+                      if (member.isMe) ...[
+                        const SizedBox(width: AppSpace.xs),
+                        Text('· you',
+                            style: textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textSecondary)),
+                      ],
+                      if (member.isOut) ...[
+                        const SizedBox(width: AppSpace.sm),
+                        Text('Out',
+                            style: textTheme.labelMedium
+                                ?.copyWith(color: AppColors.danger)),
+                      ],
+                      if (member.isWinner) ...[
+                        const SizedBox(width: AppSpace.xs),
+                        Icon(Icons.emoji_events_outlined,
+                            size: 16, color: AppColors.warningText),
+                      ],
+                    ]),
+                    Text(
+                      '$status · ${formatLastActivity(member.lastActivityAt)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(color: statusColor),
+                    ),
+                    // Clock quests: day, week and month, the numbers the
+                    // party argues over. The week drives the ranking.
+                    if (challenge.isClock)
+                      Text.rich(
+                        TextSpan(
+                          style: textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textSecondary),
+                          children: [
+                            TextSpan(
+                                text:
+                                    'today ${challenge.amount(member.progressToday)} · week '),
+                            TextSpan(
+                              text: challenge.amount(member.progressThisWeek),
+                              style: TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700),
+                            ),
+                            TextSpan(
+                                text:
+                                    ' · month ${challenge.amount(member.progressThisMonth)}'),
+                          ],
+                        ),
+                        maxLines: 2,
                       ),
-                    ],
-                    // Out of the running — still on the roster, still
-                    // watching, but no longer a rival.
-                    if (member.isOut) ...[
-                      const SizedBox(width: 6),
-                      const Text('☠️', style: TextStyle(fontSize: 12)),
-                      const SizedBox(width: 3),
-                      Text('OUT',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.danger,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          )),
-                    ],
-                    if (member.isWinner) ...[
-                      const SizedBox(width: 6),
-                      const Text('🏆', style: TextStyle(fontSize: 13)),
-                    ],
                   ],
                 ),
               ),
-
-              // Actions only. The aura value moved down to the status
-              // row: three 48dp targets and a four-digit number left the
-              // name barely 70px, which clipped even "@brenzel".
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // No poking or duelling the fallen.
-                  // Nothing to duel or poke about once someone is out —
-                  // whether that someone is them or me. Report/block
-                  // below stays reachable either way.
-                  if (!member.isMe &&
-                      !member.isOut &&
-                      !member.isWinner &&
-                      !challenge.amIOut) ...[
-                    IconButton(
-                      tooltip: 'Duel @${member.username}',
-                      onPressed: onDuel,
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 48, minHeight: 48),
-                      icon: Icon(Icons.back_hand_outlined,
-                          size: 20, color: AppColors.warningText),
-                    ),
-                    isNudging
-                        // 16 padding keeps the spinner on the same 48dp
-                        // footprint as the button it replaces, so the row
-                        // doesn't jump while a poke is in flight.
-                        ? Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: AppColors.socialText),
-                            ),
-                          )
-                        : IconButton(
-                            tooltip: 'Poke @${member.username}',
-                            onPressed: onNudge,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                                minWidth: 48, minHeight: 48),
-                            icon: Icon(Icons.notifications_active_outlined,
-                                size: 20, color: AppColors.socialText),
-                          ),
-                  ],
-                  // Report / block. Quiet on purpose, but always
-                  // reachable wherever one player can act on another.
-                  if (!member.isMe)
-                    IconButton(
-                      tooltip: 'Report or block @${member.username}',
-                      onPressed: () => showUserSafetySheet(
-                        context,
-                        ref,
-                        userId: member.userId,
-                        username: member.username,
-                        challengeId: challenge.id,
+              const SizedBox(width: AppSpace.sm),
+              AuraAmount(member.questAura),
+              if (isNudging)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpace.lg),
+                  child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              else if (!member.isMe)
+                PopupMenuButton<String>(
+                  tooltip: 'Actions for @${member.username}',
+                  icon: Icon(Icons.more_horiz, color: AppColors.textSecondary),
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'poke':
+                        onNudge();
+                      case 'duel':
+                        onDuel?.call();
+                      case 'safety':
+                        showUserSafetySheet(
+                          context,
+                          ref,
+                          userId: member.userId,
+                          username: member.username,
+                          challengeId: challenge.id,
+                        );
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    if (canAct)
+                      PopupMenuItem(
+                        value: 'poke',
+                        child: Row(children: [
+                          const Icon(Icons.notifications_active_outlined,
+                              size: 20),
+                          const SizedBox(width: AppSpace.md),
+                          Text('Poke @${member.username}'),
+                        ]),
                       ),
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 48, minHeight: 48),
-                      icon: Icon(Icons.more_vert,
-                          size: 18, color: AppColors.textSecondary),
+                    if (canAct)
+                      PopupMenuItem(
+                        value: 'duel',
+                        enabled: onDuel != null,
+                        child: const Row(children: [
+                          Icon(Icons.back_hand_outlined, size: 20),
+                          SizedBox(width: AppSpace.md),
+                          Text('Ego duel'),
+                        ]),
+                      ),
+                    const PopupMenuItem(
+                      value: 'safety',
+                      child: Row(children: [
+                        Icon(Icons.flag_outlined, size: 20),
+                        SizedBox(width: AppSpace.md),
+                        Text('Report or block'),
+                      ]),
                     ),
-                ],
-              ),
+                  ],
+                ),
             ],
           ),
-
-          // Status on its own row, indented to line up under the name
-          // (40 avatar + 12 gap). It gets the full tile width here, so
-          // "100 / 100 Reps" and the gear icons always fit.
-          Padding(
-            padding: const EdgeInsets.only(left: 52, top: 2),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      // Check-in status for the current period.
-                      Icon(
-                        member.doneThisPeriod
-                            ? Icons.check_circle
-                            : Icons.hourglass_bottom,
-                        size: 13,
-                        color: statusColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          // Progress quests show the real numbers, so the
-                          // party sees exactly where everyone stands.
-                          challenge.isProgress
-                              ? challenge.progressLabel(
-                                  member.progressInPeriod,
-                                  challenge.targetValue ?? 0,
-                                )
-                              : (member.doneThisPeriod
-                                  ? 'checked in'
-                                  : '${member.checkinsThisPeriod} so far'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall
-                              ?.copyWith(color: statusColor, fontSize: 12),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Owned DEFENSIVE gear as mini icons. Emblems show
-                      // as their badge by the name; PvP attack items stay
-                      // hidden so a pending roast or heist can't be
-                      // scouted.
-                      for (final title in member.gear)
-                        if (!Benefit.titles.contains(title) &&
-                            title != 'Targeted Roast' &&
-                            title != 'Aura Heist' &&
-                            title != 'Aura Ward') ...[
-                          Icon(benefitIcon(title),
-                              size: 13, color: AppColors.neonPurple),
-                          const SizedBox(width: 3),
-                        ],
-                    ],
-                  ),
-                ),
-                // Quest aura (mini leaderboard), pinned to the right edge
-                // so the values form a clean column down the party list.
-                Icon(Icons.bolt, size: 15, color: AppColors.neonPurple),
-                Text(
-                  '${member.questAura}',
-                  style: textTheme.bodyLarge?.copyWith(
-                    color: AppColors.neonPurple,
-                    fontWeight: FontWeight.w700,
-                    // Members sit one under the other, so their aura forms
-                    // a column. Proportional digits make it jitter on every
-                    // refresh; tabular ones line up.
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // When they last put something on the board. Reads as a habit
-          // once you have watched it a few days — "always around eight"
-          // — which is exactly the intelligence a Blackout runs on.
-          Padding(
-            padding: const EdgeInsets.only(left: 52, top: 2),
-            child: Row(
-              children: [
-                Icon(Icons.schedule, size: 11, color: AppColors.textSecondary),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    '${challenge.isProgress ? 'Last progress' : 'Last check-in'}: '
-                    '${formatLastActivity(member.lastActivityAt)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary, fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Day, week and month — the numbers the party actually argues
-          // over. The row above is this member's current period, which
-          // on a daily quest is empty again every midnight; these three
-          // are what makes the list a standing rather than a snapshot.
-          //
-          // Clock quests only. The sums are gathered for every progress
-          // quest, but "today 72 · week 410" without a unit on every
-          // figure reads as a riddle, and with one it does not fit.
+          // Day, week and month for clock quests: the numbers the party
+          // argues over.
           if (challenge.isClock)
             Padding(
-              padding: const EdgeInsets.only(left: 52, top: 3),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Icon(Icons.timer_outlined,
-                        size: 11, color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary, fontSize: 12),
-                        children: [
-                          const TextSpan(text: 'today '),
-                          TextSpan(
-                            text: challenge.amount(member.progressToday),
-                            style: TextStyle(color: AppColors.textPrimary),
-                          ),
-                          const TextSpan(text: '  ·  week '),
-                          TextSpan(
-                            // The week is what the ranking runs on, so
-                            // it is the one figure allowed to shout.
-                            text: challenge.amount(member.progressThisWeek),
-                            style: TextStyle(
-                              color: AppColors.neonCyan,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const TextSpan(text: '  ·  month '),
-                          TextSpan(
-                            text: challenge.amount(member.progressThisMonth),
-                            style: TextStyle(color: AppColors.textPrimary),
-                          ),
-                        ],
-                      ),
-                      maxLines: 2,
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.only(left: 52, top: AppSpace.xs),
+              child: Text(
+                'Today ${challenge.amount(member.progressToday)} · '
+                'week ${challenge.amount(member.progressThisWeek)} · '
+                'month ${challenge.amount(member.progressThisMonth)}',
+                style: textTheme.bodySmall
+                    ?.copyWith(color: AppColors.textSecondary),
               ),
             ),
-
-          // The bar spans the whole tile instead of only the middle
-          // column. Every member's bar then starts and ends at the same
-          // place, however many action buttons their row carries — a
-          // 30/100 next to a 100/100 is finally comparable at a glance.
           if (challenge.isProgress) ...[
-            const SizedBox(height: 8),
-            _MemberProgressBar(
-              value:
-                  challenge.targetValue == null || challenge.targetValue! <= 0
-                      ? 0
-                      : (member.progressInPeriod / challenge.targetValue!)
-                          .clamp(0.0, 1.0),
-              done: member.doneThisPeriod,
+            const SizedBox(height: AppSpace.sm),
+            Padding(
+              padding: const EdgeInsets.only(left: 52),
+              child: _MemberProgressBar(
+                value:
+                    challenge.targetValue == null || challenge.targetValue! <= 0
+                        ? 0
+                        : (member.progressInPeriod / challenge.targetValue!)
+                            .clamp(0.0, 1.0),
+                done: member.doneThisPeriod,
+              ),
             ),
           ],
         ],

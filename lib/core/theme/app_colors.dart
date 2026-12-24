@@ -324,23 +324,18 @@ abstract class AppColors {
         fill != null ? Color.alphaBlend(fill, surface) : surface;
     switch (type) {
       case AppThemeType.neoBrutalist:
+        // Calm cards: a hairline edge and no shadow. The hard ink frame
+        // and offset shadow are kept for the one main action of a screen,
+        // so it is the only thing that stands out. `glow` only tints.
         return BoxDecoration(
           color: effectiveFill,
-          borderRadius: BorderRadius.circular(radius ?? 6.0),
+          borderRadius: BorderRadius.circular(radius ?? 16.0),
           border: Border.all(
-            color: isDanger ? danger : outline, // Thick solid border
-            width: 2.0,
+            color: isDanger
+                ? danger
+                : outline.withValues(alpha: isDark ? .22 : .14),
+            width: isDanger ? 1.5 : 1.0,
           ),
-          boxShadow: glow
-              ? [
-                  BoxShadow(
-                    color: shadow, // Hard offset shadow
-                    offset: const Offset(4, 4),
-                    blurRadius: 0,
-                    spreadRadius: 0,
-                  )
-                ]
-              : [],
         );
       case AppThemeType.editorial:
         return BoxDecoration(

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/text/quantity.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../../../core/widgets/action_feedback.dart';
 import '../../../auth/application/auth_providers.dart';
 import '../../../home/presentation/widgets/targeted_roast_gate.dart';
@@ -92,10 +94,10 @@ class _QuickProgressActionsState extends ConsumerState<QuickProgressActions> {
       if (presets.length > 1) presets.last
     ].where((amount) => amount < remaining).toSet();
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: AppSpace.sm),
       child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
         children: [
           for (final amount in amounts)
             _button('+${formatQuantity(amount)}', amount, busy),
@@ -118,12 +120,8 @@ class _QuickProgressActionsState extends ConsumerState<QuickProgressActions> {
             'Log ${formatQuantity(amount)} ${widget.challenge.unit ?? ''} now',
         child: OutlinedButton(
           onPressed: busy ? null : () => _add(amount),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.accentText,
-            minimumSize: const Size(48, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            visualDensity: VisualDensity.standard,
-          ),
+          style: rowActionStyle(quiet: true, color: AppColors.textPrimary)
+              .copyWith(minimumSize: const WidgetStatePropertyAll(Size(48, 40))),
           child: Text(label),
         ),
       );

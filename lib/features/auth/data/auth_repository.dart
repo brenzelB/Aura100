@@ -85,7 +85,7 @@ class AuthRepository {
         debugPrint(
           '✅ [AuthRepository.signUpWithEmail] user created: '
           '${_redact(response.user?.email ?? '')} — session: '
-          '${response.session != null ? 'ACTIVE' : 'NONE (email confirmation pending)'}',
+          '${response.session != null ? 'Active' : 'NONE (email confirmation pending)'}',
         );
       });
 

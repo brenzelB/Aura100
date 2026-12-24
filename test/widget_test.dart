@@ -30,7 +30,7 @@ void main() {
     );
 
     // First frame: the splash screen's branding is on screen.
-    expect(find.text('AURA QUEST'), findsOneWidget);
+    expect(find.text('Aura Quest'), findsOneWidget);
 
     // Dispose the tree so SplashScreen.dispose() cancels its pending timer,
     // avoiding a "Timer is still pending" failure.

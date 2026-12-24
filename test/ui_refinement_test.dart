@@ -318,12 +318,12 @@ void main() {
                                   TextButton(
                                       onPressed: () =>
                                           Navigator.of(context).pop(),
-                                      child: const Text('CANCEL'))
+                                      child: const Text('Cancel'))
                                 ])),
                     child: const Text('Open'))))));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    expect(find.text('CANCEL').hitTestable(), findsOneWidget);
+    expect(find.text('Cancel').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -363,9 +363,7 @@ void main() {
             home: const HomeScreen())));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('activity-unread-badge')), findsOneWidget);
-    expect(find.bySemanticsLabel('1 new activities'), findsOneWidget);
-    expect(find.text('1 to review · invites, friends and quest events'),
-        findsOneWidget);
+    expect(find.byTooltip('1 new in Activity'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -382,11 +380,11 @@ void main() {
           home: Scaffold(body: QuestPartySection(challenge: _quest())),
         )));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('INVITE'));
+    await tester.tap(find.byTooltip('Invite a friend'));
     await tester.pumpAndSettle();
-    expect(find.text('INVITE A FRIEND'), findsOneWidget);
-    expect(find.text('OR BY USERNAME'), findsOneWidget);
-    expect(find.text('CANCEL'), findsOneWidget);
+    expect(find.text('Invite a friend'), findsOneWidget);
+    expect(find.text('Or by username'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
   });
 
   testWidgets('quest invite dialog renders friend choices', (tester) async {
@@ -407,10 +405,10 @@ void main() {
           home: Scaffold(body: QuestPartySection(challenge: _quest())),
         )));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('INVITE'));
+    await tester.tap(find.byTooltip('Invite a friend'));
     await tester.pumpAndSettle();
-    expect(find.text('INVITE A FRIEND'), findsOneWidget);
+    expect(find.text('Invite a friend'), findsOneWidget);
     expect(find.text('@friend'), findsOneWidget);
-    expect(find.text('OR BY USERNAME'), findsOneWidget);
+    expect(find.text('Or by username'), findsOneWidget);
   });
 }

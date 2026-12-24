@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show IconData, Icons;
 /// A two-hour lockout bought in the quest shop.
 ///
 /// The attacker picks a quest mate and a slice of the day; for those two
@@ -90,10 +91,10 @@ class Blackout {
 
   static const dayparts = ['morning', 'noon', 'evening'];
 
-  static String emojiFor(String daypart) => switch (daypart) {
-        'morning' => '🌅',
-        'noon' => '☀️',
-        _ => '🌙',
+  static IconData iconFor(String daypart) => switch (daypart) {
+        'morning' => Icons.wb_twilight,
+        'noon' => Icons.wb_sunny_outlined,
+        _ => Icons.nightlight_outlined,
       };
 
   static String labelFor(String daypart) => switch (daypart) {

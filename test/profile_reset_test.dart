@@ -53,18 +53,18 @@ void main() {
         questRemindersProvider.overrideWith((ref) async => {}),
         notificationSettingsProvider
             .overrideWith((ref) async => const NotificationSettings()),
-      ], child: const MaterialApp(home: ProfileScreen())));
+      ], child: const MaterialApp(home: SettingsScreen())));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-          find.widgetWithText(OutlinedButton, 'RESET LIFE STATS'), 300,
+          find.text('Reset life stats'), 300,
           scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('RESET LIFE STATS'));
+      await tester.tap(find.text('Reset life stats'));
       await tester.pumpAndSettle();
       expect(find.textContaining('First finish or leave all active quests'),
           findsOneWidget);
       expect(repo.calls, 0);
-      await tester.tap(find.text('RESET STATS'));
+      await tester.tap(find.text('Reset stats'));
       await tester.pumpAndSettle();
       expect(repo.calls, 1);
       expect(

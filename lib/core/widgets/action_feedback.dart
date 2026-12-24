@@ -70,7 +70,7 @@ class ConfirmedAuraAmount extends StatelessWidget {
           duration: reduce ? Duration.zero : AppDurations.slow,
           curve: AppCurves.emphasizedOut,
           builder: (context, value, _) => Text(
-            '+${value.round()} ⚡',
+            '+${value.round()} Aura',
             style: TextStyle(
                 color: AppColors.successText, fontWeight: FontWeight.w800),
           ),

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/text/dates.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../../../core/widgets/action_feedback.dart';
 import '../../../home/presentation/widgets/robbed_notice_gate.dart';
 import '../../application/challenge_providers.dart';
@@ -69,7 +71,6 @@ class QuestCheckInCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
-    final editorial = AppColors.activeType == AppThemeType.editorial;
     final now = DateTime.now().toUtc();
     final busy = ref.watch(checkInControllerProvider(challenge.id)).isLoading;
     final running = ref.watch(myBlackoutProvider(challenge.id)).valueOrNull;
@@ -143,8 +144,8 @@ class QuestCheckInCard extends ConsumerWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: AppColors.panelDecoration(accent: accent, glow: canCheckIn),
+      padding: AppSpace.card,
+      decoration: AppColors.panelDecoration(accent: accent),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -170,10 +171,7 @@ class QuestCheckInCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
-                        style: textTheme.titleMedium?.copyWith(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w800)),
+                    Text(title, style: textTheme.titleLarge),
                     const SizedBox(height: 2),
                     Text(detail,
                         style: textTheme.bodySmall
@@ -184,35 +182,15 @@ class QuestCheckInCard extends ConsumerWidget {
             ],
           ),
           if (canCheckIn) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                key: const Key('quest-check-in'),
-                onPressed: busy
-                    ? null
-                    : () => checkInAndReport(context, ref, challenge),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: editorial
-                      ? AppColors.neonPink
-                      : bonus
-                          ? AppColors.neonPurple
-                          : AppColors.neonGreen,
-                  foregroundColor:
-                      editorial ? AppColors.onAccent : AppColors.background,
-                  minimumSize: const Size(0, 52),
-                ),
-                icon: busy
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: AppColors.background),
-                      )
-                    : const Icon(Icons.bolt),
-                label: Text(
-                    bonus ? 'LOG BONUS' : 'CHECK IN  +${challenge.auraGain}'),
-              ),
+            const SizedBox(height: AppSpace.lg),
+            MainActionButton(
+              key: const Key('quest-check-in'),
+              busy: busy,
+              onPressed: () => checkInAndReport(context, ref, challenge),
+              icon: bonus ? Icons.add : Icons.bolt,
+              label: bonus
+                  ? 'Log bonus'
+                  : 'Check in · +${challenge.auraGain}',
             ),
           ],
         ],
