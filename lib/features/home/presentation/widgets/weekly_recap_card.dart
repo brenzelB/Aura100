@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/text/dates.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/design_tokens.dart';
 import '../../../challenges/application/challenge_providers.dart';
 import '../../../challenges/domain/weekly_recap.dart';
 
@@ -17,8 +18,13 @@ import '../../../challenges/domain/weekly_recap.dart';
 /// somebody already looked at is not worth a table, and getting it wrong
 /// costs nothing worse than seeing the card twice.
 class WeeklyRecapCard extends ConsumerStatefulWidget {
-  const WeeklyRecapCard({super.key, this.compact = false});
+  const WeeklyRecapCard(
+      {super.key, this.compact = false, this.alwaysShow = false});
   final bool compact;
+
+  /// On the profile the recap simply sits there: no dismiss, no
+  /// once-a-week flag.
+  final bool alwaysShow;
 
   @override
   ConsumerState<WeeklyRecapCard> createState() => _WeeklyRecapCardState();
@@ -51,11 +57,13 @@ class _WeeklyRecapCardState extends ConsumerState<WeeklyRecapCard> {
 
     // The recap arrives asynchronously, so the flag is read the first
     // time we actually know which week we are talking about.
-    if (_checkedKey != recap.storageKey) {
-      _loadSeen(recap);
-      return const SizedBox.shrink();
+    if (!widget.alwaysShow) {
+      if (_checkedKey != recap.storageKey) {
+        _loadSeen(recap);
+        return const SizedBox.shrink();
+      }
+      if (_seen != false) return const SizedBox.shrink();
     }
-    if (_seen != false) return const SizedBox.shrink();
 
     final better = recap.checkInDelta > 0;
     final same = recap.checkInDelta == 0;
@@ -63,23 +71,21 @@ class _WeeklyRecapCardState extends ConsumerState<WeeklyRecapCard> {
     final content = Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration:
-            AppColors.panelDecoration(accent: AppColors.neonPurple, glow: true),
+        padding: AppSpace.card,
+        decoration: AppColors.panelDecoration(accent: AppColors.outline),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Text('📅', style: TextStyle(fontSize: 20)),
-                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'LAST WEEK',
-                    style: textTheme.headlineSmall
-                        ?.copyWith(color: AppColors.neonPurple, fontSize: 17),
+                    'Last week',
+                    style: textTheme.titleLarge
+                        ?.copyWith(color: AppColors.textPrimary),
                   ),
                 ),
+                if (!widget.alwaysShow)
                 IconButton(
                   tooltip: 'Dismiss',
                   onPressed: () => _dismiss(recap),
@@ -184,7 +190,7 @@ class _WeeklyRecapCardState extends ConsumerState<WeeklyRecapCard> {
         shape: const Border(),
         collapsedShape: const Border(),
         leading: Icon(Icons.date_range, color: AppColors.accentText),
-        title: const Text('WEEKLY RECAP'),
+        title: const Text('Weekly recap'),
         subtitle: Text(
             '${recap.checkIns} logged · ${recap.activeDays}/7 days active'),
         children: [content],

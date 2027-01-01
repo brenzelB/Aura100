@@ -96,9 +96,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
         find.widgetWithText(TextFormField, 'Quest name'), 'Morning movement');
-    await tester.tap(find.text('NEXT'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('NEXT'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('BALANCE'));
     await tester.pumpAndSettle();

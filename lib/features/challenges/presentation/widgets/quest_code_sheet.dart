@@ -116,7 +116,7 @@ class QuestCodeSheet extends ConsumerWidget {
               OutlinedButton(
                 onPressed: () =>
                     ref.invalidate(questJoinCodeProvider(challenge.id)),
-                child: const Text('TRY AGAIN'),
+                child: const Text('Try again'),
               )
             else
               SizedBox(
@@ -126,14 +126,14 @@ class QuestCodeSheet extends ConsumerWidget {
                       ? () => _copy(context, code.requireValue)
                       : null,
                   icon: const Icon(Icons.copy, size: 18),
-                  label: const Text('COPY INVITATION'),
+                  label: const Text('Copy invitation'),
                 ),
               ),
             if (iAmOwner && code.hasValue) ...[
               const SizedBox(height: 8),
               TextButton(
                 onPressed: code.isLoading ? null : () => _renew(context, ref),
-                child: const Text('NEW CODE'),
+                child: const Text('New code'),
               ),
               Text(
                 'A new code makes the old one useless. '

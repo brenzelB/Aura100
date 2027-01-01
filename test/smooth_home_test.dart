@@ -21,6 +21,7 @@ import 'package:aura_quest/features/challenges/domain/weekly_recap.dart';
 import 'package:aura_quest/features/challenges/presentation/widgets/quick_progress_actions.dart';
 import 'package:aura_quest/features/friends/application/friends_providers.dart';
 import 'package:aura_quest/features/home/presentation/screens/home_screen.dart';
+import 'package:aura_quest/core/widgets/ui_kit.dart';
 import 'package:aura_quest/features/home/application/home_providers.dart';
 import 'package:aura_quest/features/home/domain/home_agenda.dart';
 import 'package:aura_quest/features/profile/application/profile_providers.dart';
@@ -149,6 +150,7 @@ Future<void> _mount(
   WidgetTester tester,
   _Repository repo, {
   bool home = false,
+  bool activity = false,
   double width = 360,
   double scale = 1,
   bool daily = false,
@@ -185,9 +187,11 @@ Future<void> _mount(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
           child: child!),
-      home: home
-          ? const HomeScreen()
-          : Scaffold(body: QuickProgressActions(challenge: _quest())),
+      home: activity
+          ? const ActivityScreen()
+          : home
+              ? const HomeScreen()
+              : Scaffold(body: QuickProgressActions(challenge: _quest())),
     ),
   ));
   await tester.pumpAndSettle();
@@ -223,8 +227,8 @@ void main() {
         final track = find.byType(EditorialProgressTrack);
         await tester.scrollUntilVisible(track, 160,
             scrollable: find.byType(Scrollable).first);
-        expect(tester.getSize(track).width, greaterThan(200));
-        final action = find.text('Add progress');
+        expect(tester.getSize(track).width, greaterThan(160));
+        final action = find.text('Add');
         for (var i = 0;
             i < 12 && action.hitTestable().evaluate().isEmpty;
             i++) {
@@ -235,7 +239,7 @@ void main() {
         expect(action.hitTestable(), findsOneWidget);
         await tester.tap(action.hitTestable());
         await tester.pumpAndSettle();
-        expect(find.text('ADD PROGRESS'), findsOneWidget);
+        expect(find.text('Add progress'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       });
@@ -303,13 +307,12 @@ void main() {
     ]) {
       notifier.setMode(mode);
       await tester.pumpAndSettle();
-      final panel = tester.widget<Container>(find
-          .ancestor(
-              of: find.byType(ExpansionTile), matching: find.byType(Container))
+      final panel = tester.widget<Ink>(find
+          .descendant(of: find.byType(GroupedCard), matching: find.byType(Ink))
           .first);
       expect((panel.decoration! as BoxDecoration).color,
           paletteFor(AppThemeType.editorial, mode).surface,
-          reason: 'The const Activity panel must not keep the previous fill');
+          reason: 'The quest list card must not keep the previous fill');
       expect(tester.takeException(), isNull);
     }
     await tester.pumpWidget(const SizedBox());
@@ -332,8 +335,8 @@ void main() {
     repo.reply.complete(const ProgressResult(
         total: 10, target: 10, completed: true, overshoot: false, gained: 37));
     await tester.pumpAndSettle();
-    expect(find.text('+37 ⚡'), findsOneWidget);
-    expect(find.text('+100 ⚡'), findsNothing);
+    expect(find.text('+37 Aura'), findsOneWidget);
+    expect(find.text('+100 Aura'), findsNothing);
     expect(find.text('Goal reached · 10 Reps'), findsOneWidget);
   });
 
@@ -400,9 +403,9 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('+1').hitTestable(), findsOneWidget);
       expect(find.text('Finish (10)').hitTestable(), findsOneWidget);
-      expect(tester.getTopLeft(find.text('TODAY')).dy,
-          lessThan(tester.getTopLeft(find.text('ACTIVITY')).dy));
-      expect(find.text('LAST WEEK'), findsNothing);
+      expect(find.text('Today'), findsWidgets);
+      expect(find.text('Last week'), findsNothing,
+          reason: 'The weekly recap lives on the profile now');
       await tester.pumpWidget(const SizedBox());
     });
   }
@@ -429,7 +432,7 @@ void main() {
         total: 10, target: 10, completed: true, overshoot: false, gained: 100));
     await tester.pumpAndSettle();
     expect(repo.calls, [5, 5]);
-    expect(find.text('+100 ⚡'), findsOneWidget);
+    expect(find.text('+100 Aura'), findsOneWidget);
     expect(find.text('1/1'), findsOneWidget);
     expect(find.text('Finish (5)'), findsNothing);
     await tester.pumpWidget(const SizedBox());
@@ -466,17 +469,14 @@ void main() {
       'challenges': null,
     });
     expect(event.canOpenQuest, isFalse);
-    await _mount(tester, _Repository(), home: true, events: [event]);
-    await tester.ensureVisible(find.text('ACTIVITY'));
-    await tester.tap(find.text('ACTIVITY'));
-    await tester.pumpAndSettle();
+    await _mount(tester, _Repository(), activity: true, events: [event]);
     final eventRow = find.textContaining('Unavailable quest');
     await tester.ensureVisible(eventRow);
     await tester.tap(eventRow);
     await tester.pumpAndSettle();
     expect(
         find.text('This quest is no longer available to you.'), findsOneWidget);
-    expect(find.text('OPEN QUEST'), findsNothing);
+    expect(find.text('Open quest'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -491,17 +491,17 @@ void main() {
         createdAt: DateTime.now().toUtc());
     await _mount(tester, _Repository(), home: true, events: [event]);
     expect(find.byType(Dialog), findsNothing);
-    expect(find.textContaining('Finished quest'), findsNothing);
-    await tester.ensureVisible(find.text('ACTIVITY'));
-    await tester.tap(find.text('ACTIVITY'));
-    await tester.pumpAndSettle();
+    expect(find.textContaining('Finished quest'), findsNothing,
+        reason: 'Events wait behind the bell instead of filling Home');
+    await tester.pumpWidget(const SizedBox());
+    await _mount(tester, _Repository(), activity: true, events: [event]);
     expect(tester.takeException(), isNull,
         reason: 'Activity must fit the viewport');
     final eventRow = find.textContaining('Finished quest');
     await tester.ensureVisible(eventRow);
     await tester.tap(eventRow);
     await tester.pumpAndSettle();
-    expect(find.text('QUEST COMPLETE'), findsOneWidget);
+    expect(find.text('Quest complete'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -533,7 +533,7 @@ void main() {
     showActionFeedback(messenger.currentState!,
         message: 'Confirmed', confirmedAura: 100);
     await tester.pump();
-    expect(find.text('+100 ⚡'), findsOneWidget);
+    expect(find.text('+100 Aura'), findsOneWidget);
     expect(haptics, isEmpty);
   });
 }

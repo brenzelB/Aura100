@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../application/challenge_providers.dart';
 import '../../domain/challenge.dart';
 
@@ -31,7 +32,7 @@ class QuestReminderRow extends ConsumerWidget {
       initialTime: current == null
           ? const TimeOfDay(hour: 19, minute: 0)
           : TimeOfDay(hour: current.hour, minute: current.minute),
-      helpText: 'REMIND ME AT',
+      helpText: 'Remind me at',
     );
     if (picked == null || !context.mounted) return;
 
@@ -86,72 +87,26 @@ class QuestReminderRow extends ConsumerWidget {
     // Nothing to remind a spectator about, and a lobby has not started.
     if (challenge.amIOut || challenge.isLobby) return const SizedBox.shrink();
 
-    final textTheme = Theme.of(context).textTheme;
     final async = ref.watch(questReminderProvider(challenge.id));
     final at = async.valueOrNull;
     final on = at != null;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-      decoration: AppColors.panelDecoration(
-        accent: on ? AppColors.accentText : AppColors.outline,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            on ? Icons.alarm_on : Icons.alarm_add_outlined,
-            size: 20,
-            color: on ? AppColors.accentText : AppColors.textSecondary,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  on ? 'DAILY REMINDER' : 'REMIND ME',
-                  style: textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: on ? AppColors.accentText : null,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  on
-                      // Says what it will NOT do, because that is the part
-                      // people worry about before switching it on.
-                      ? 'Every day at ${_label(at.hour, at.minute)}'
-                          '${challenge.hasRestDays ? ' · ${challenge.weekdayLabel}' : ''}'
-                          ' — silent once you have logged.'
-                      : 'One nudge a day, at a time you pick. Nothing on '
-                          'days you already logged.',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: AppColors.textSecondary, height: 1.35),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (on)
-            IconButton(
+    return AppListRow(
+      leading: Icon(on ? Icons.alarm_on : Icons.alarm_add_outlined,
+          size: 22, color: AppColors.textSecondary),
+      title: 'Remind me',
+      subtitle: on
+          ? 'Silent on days you already logged'
+          : 'One nudge a day, at a time you pick',
+      value: on ? _label(at.hour, at.minute) : 'Off',
+      onTap: () => _pick(context, ref, at),
+      trailing: on
+          ? IconButton(
               tooltip: 'Turn off',
               onPressed: () => _clear(context, ref),
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               icon: Icon(Icons.close, size: 18, color: AppColors.textSecondary),
-            ),
-          TextButton(
-            onPressed: () => _pick(context, ref, at),
-            child: Text(
-              on ? _label(at.hour, at.minute) : 'SET',
-              style: TextStyle(
-                color: AppColors.socialText,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
-      ),
+            )
+          : Icon(Icons.chevron_right, size: 20, color: AppColors.textSecondary),
     );
   }
 }

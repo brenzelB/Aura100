@@ -1,12 +1,13 @@
 import 'package:aura_quest/core/widgets/app_states.dart';
 import '../../../../core/text/server_message.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/editorial_cover.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/aura_avatar.dart';
-import '../../../../core/widgets/spot_illustration.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/text/poke_reactions.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../../challenges/presentation/widgets/join_by_code_sheet.dart';
 import '../widgets/friend_league_section.dart';
 import '../widgets/head_to_head_sheet.dart';
@@ -37,7 +38,7 @@ class FriendsScreen extends ConsumerWidget {
           ),
         ),
         title: Text(
-          'ADD FRIEND',
+          'Add friend',
           style: Theme.of(dialogContext)
               .textTheme
               .headlineSmall
@@ -52,13 +53,13 @@ class FriendsScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text('CANCEL',
+            child: Text('Cancel',
                 style: TextStyle(color: AppColors.textSecondary)),
           ),
           ElevatedButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('SEND'),
+            child: const Text('Send'),
           ),
         ],
       ),
@@ -74,8 +75,8 @@ class FriendsScreen extends ConsumerWidget {
     messenger.showSnackBar(AppSnackBar(
       content: Text(status == 'accepted'
           // They had already asked us — asking back seals it instantly.
-          ? '🤝 You and @$username are now friends!'
-          : '📨 Friend request sent to @$username.'),
+          ? 'You and @$username are now friends.'
+          : 'Friend request sent to @$username.'),
       backgroundColor:
           status == 'accepted' ? AppColors.neonGreen : AppColors.surfaceLight,
     ));
@@ -101,7 +102,7 @@ class FriendsScreen extends ConsumerWidget {
           ),
         ),
         title: Text(
-          'REMOVE FRIEND?',
+          'Remove friend?',
           style: Theme.of(dialogContext)
               .textTheme
               .headlineSmall
@@ -119,7 +120,7 @@ class FriendsScreen extends ConsumerWidget {
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child:
-                Text('CANCEL', style: TextStyle(color: AppColors.accentText)),
+                Text('Cancel', style: TextStyle(color: AppColors.accentText)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -128,7 +129,7 @@ class FriendsScreen extends ConsumerWidget {
               foregroundColor: Theme.of(context).colorScheme.onError,
               minimumSize: const Size(0, 48),
             ),
-            child: const Text('REMOVE'),
+            child: const Text('Remove'),
           ),
         ],
       ),
@@ -161,7 +162,7 @@ class FriendsScreen extends ConsumerWidget {
 
     messenger.showSnackBar(AppSnackBar(
       content: Text(accept
-          ? '🤝 You and @${request.fromName} are now friends!'
+          ? 'You and @${request.fromName} are now friends.'
           : 'Request from @${request.fromName} declined.'),
       backgroundColor: accept ? AppColors.neonGreen : AppColors.surfaceLight,
     ));
@@ -181,7 +182,7 @@ class FriendsScreen extends ConsumerWidget {
 
     messenger.showSnackBar(AppSnackBar(
       content: Text(accept
-          ? '⚡ You joined "${invite.questTitle}"!'
+          ? 'You joined "${invite.questTitle}".'
           : 'Invite to "${invite.questTitle}" declined.'),
       backgroundColor: accept ? AppColors.neonGreen : AppColors.surfaceLight,
     ));
@@ -214,60 +215,26 @@ class FriendsScreen extends ConsumerWidget {
       });
     }
 
-    final hasInvites = invitesAsync.valueOrNull?.isNotEmpty ?? false;
-    final invitesSection = <Widget>[
-      Text(
-        'QUEST INVITES',
-        style: textTheme.headlineSmall?.copyWith(color: AppColors.warningText),
-      ),
-      const SizedBox(height: 12),
-      invitesAsync.when(
-        data: (invites) => invites.isEmpty
-            ? const _EmptyHint(
-                icon: Icons.mail_outline,
-                motif: SpotMotif.quests,
-                title: 'No open invites',
-                text: 'Ask a friend to invite you — or invite '
-                    'them from any quest.')
-            : Column(
-                children: [
-                  for (final invite in invites)
-                    _InviteTile(
-                      invite: invite,
-                      busy: responding,
-                      onAccept: () => _respond(context, ref, invite, true),
-                      onDecline: () => _respond(context, ref, invite, false),
-                    ),
-                ],
-              ),
-        loading: () => Padding(
-          padding: EdgeInsets.all(24),
-          child: Center(
-            child: CircularProgressIndicator(color: AppColors.warningText),
-          ),
-        ),
-        error: (error, _) => Text(
-          'Could not load invites. Please try again.',
-          style: textTheme.bodyMedium?.copyWith(color: AppColors.danger),
-        ),
-      ),
-      TextButton.icon(
-        onPressed: () => JoinByCodeSheet.show(context),
-        icon: const Icon(Icons.key, size: 16),
-        label: const Text('JOIN WITH A CODE'),
-      ),
-      const SizedBox(height: 28),
-    ];
+    final invites = invitesAsync.valueOrNull ?? const <QuestInvite>[];
+    final requests = requestsAsync.valueOrNull ?? const <FriendRequest>[];
+    final nudges = nudgesAsync.valueOrNull ?? const <Nudge>[];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FRIENDS'),
+        title: const Text('Friends'),
         actions: [
           IconButton(
+            key: const ValueKey('friends-join-code'),
+            tooltip: 'Join a quest with a code',
+            icon: const Icon(Icons.key_outlined),
+            onPressed: () => JoinByCodeSheet.show(context),
+          ),
+          IconButton(
             tooltip: 'Add friend',
-            icon: Icon(Icons.person_add, color: AppColors.accentText),
+            icon: const Icon(Icons.person_add_alt),
             onPressed: friendBusy ? null : () => _addFriend(context, ref),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: RefreshIndicator(
@@ -284,55 +251,59 @@ class FriendsScreen extends ConsumerWidget {
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: AppSpace.page,
           children: [
-            // ── Friend requests (only when there are any) ─────
-            if (AppColors.activeType == AppThemeType.editorial)
-              const EditorialCover(
-                  title: 'Better, together.',
-                  chapter: 'THE PEOPLE EDIT',
-                  compact: true,
-                  subtitle:
-                      'A little encouragement. A little friendly rivalry.'),
-            requestsAsync.maybeWhen(
-              data: (requests) => requests.isEmpty
-                  ? const SizedBox.shrink()
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'FRIEND REQUESTS',
-                          style: textTheme.headlineSmall
-                              ?.copyWith(color: AppColors.successText),
-                        ),
-                        const SizedBox(height: 12),
-                        for (final request in requests)
-                          _RequestTile(
-                            request: request,
-                            busy: friendBusy,
-                            onAccept: () =>
-                                _respondRequest(context, ref, request, true),
-                            onDecline: () =>
-                                _respondRequest(context, ref, request, false),
-                          ),
-                        const SizedBox(height: 28),
-                      ],
-                    ),
-              orElse: () => const SizedBox.shrink(),
-            ),
+            // Someone waiting on an answer goes first. Empty sections
+            // are left out entirely instead of saying "nothing here".
+            if (requests.isNotEmpty) ...[
+              SectionHeader('Friend requests',
+                  top: 0, trailing: '${requests.length}'),
+              GroupedCard(children: [
+                for (final request in requests)
+                  _RequestTile(
+                    request: request,
+                    busy: friendBusy,
+                    onAccept: () =>
+                        _respondRequest(context, ref, request, true),
+                    onDecline: () =>
+                        _respondRequest(context, ref, request, false),
+                  ),
+              ]),
+            ],
+            if (invites.isNotEmpty) ...[
+              SectionHeader('Quest invites',
+                  top: requests.isEmpty ? 0 : AppSpace.section,
+                  trailing: '${invites.length}'),
+              GroupedCard(children: [
+                for (final invite in invites)
+                  _InviteTile(
+                    invite: invite,
+                    busy: responding,
+                    onAccept: () => _respond(context, ref, invite, true),
+                    onDecline: () => _respond(context, ref, invite, false),
+                  ),
+              ]),
+            ],
+            if (invitesAsync.hasError)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.md),
+                child: Text(
+                  'Could not load invites. Pull to try again.',
+                  style:
+                      textTheme.bodySmall?.copyWith(color: AppColors.danger),
+                ),
+              ),
 
-            // Someone is waiting on an answer: that goes first.
-            if (hasInvites) ...invitesSection,
-
-            const FriendLeagueSection(),
+            FriendLeagueSection(
+                top: requests.isEmpty && invites.isEmpty ? 0 : AppSpace.section),
 
             // ── Friends ───────────────────────────────────────
-            Text(
-              'MY FRIENDS',
-              style: textTheme.headlineSmall
-                  ?.copyWith(color: AppColors.accentText),
+            SectionHeader(
+              'Your friends',
+              trailing: friendsAsync.valueOrNull?.isNotEmpty == true
+                  ? '${friendsAsync.valueOrNull!.length}'
+                  : null,
             ),
-            const SizedBox(height: 12),
             friendsAsync.when(
               data: (friends) => friends.isEmpty
                   ? AppStatePanel(
@@ -340,10 +311,10 @@ class FriendsScreen extends ConsumerWidget {
                       message:
                           'Add a friend by username, then invite them to a quest.',
                       icon: Icons.group_add_outlined,
-                      actionLabel: 'ADD A FRIEND',
+                      actionLabel: 'Add a friend',
                       onAction:
                           friendBusy ? null : () => _addFriend(context, ref))
-                  : Column(
+                  : GroupedCard(
                       children: [
                         for (final friend in friends)
                           _FriendTile(
@@ -355,7 +326,7 @@ class FriendsScreen extends ConsumerWidget {
                       ],
                     ),
               loading: () => Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Center(
                   child: CircularProgressIndicator(color: AppColors.accentText),
                 ),
@@ -364,44 +335,17 @@ class FriendsScreen extends ConsumerWidget {
                   title: 'Friends could not load',
                   message: 'Check your connection and try again.',
                   icon: Icons.cloud_off,
-                  actionLabel: 'RETRY',
+                  actionLabel: 'Try again',
                   onAction: () => ref.invalidate(myFriendsProvider)),
             ),
-            const SizedBox(height: 28),
 
-            if (!hasInvites) ...invitesSection,
-
-            // ── Pokes ─────────────────────────────────────────
-            Text(
-              'POKES',
-              style: textTheme.headlineSmall
-                  ?.copyWith(color: AppColors.socialText),
-            ),
-            const SizedBox(height: 12),
-            nudgesAsync.when(
-              data: (nudges) => nudges.isEmpty
-                  ? const _EmptyHint(
-                      icon: Icons.notifications_none,
-                      motif: SpotMotif.inbox,
-                      title: 'All quiet',
-                      text: 'No pokes yet — your quest-mates are '
-                          'being suspiciously calm.')
-                  : Column(
-                      children: [
-                        for (final nudge in nudges) _NudgeTile(nudge),
-                      ],
-                    ),
-              loading: () => Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.socialText),
-                ),
-              ),
-              error: (error, _) => Text(
-                'Could not load pokes. Please try again.',
-                style: textTheme.bodyMedium?.copyWith(color: AppColors.danger),
-              ),
-            ),
+            // ── Pokes (only when there are any) ───────────────
+            if (nudges.isNotEmpty) ...[
+              const SectionHeader('Pokes'),
+              GroupedCard(children: [
+                for (final nudge in nudges.take(5)) _NudgeTile(nudge),
+              ]),
+            ],
           ],
         ),
       ),
@@ -422,74 +366,83 @@ class _FriendTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
+    void headToHead() => showHeadToHeadSheet(
+          context,
+          ref,
+          userId: friend.userId,
+          username: friend.username,
+          avatarEmoji: friend.avatarEmoji,
+        );
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: AppColors.panelDecoration(accent: AppColors.neonCyan),
-      child: Row(
-        children: [
-          AuraAvatar(
-            emoji: friend.avatarEmoji,
-            username: friend.username,
-            size: 38,
-            color: AppColors.neonCyan,
-          ),
-          const SizedBox(width: 12),
-          // Tapping the name opens the running score against them.
-          Expanded(
-            child: InkWell(
-              onTap: () => showHeadToHeadSheet(
+    // One menu per friend instead of a row of icons.
+    return AppListRow(
+      onTap: headToHead,
+      leading: AuraAvatar(
+        emoji: friend.avatarEmoji,
+        username: friend.username,
+        size: 40,
+      ),
+      title: '@${friend.username}',
+      subtitle: 'Tap for your head-to-head',
+      trailing: PopupMenuButton<String>(
+        tooltip: 'More for @${friend.username}',
+        enabled: !busy,
+        icon: Icon(Icons.more_horiz, color: AppColors.textSecondary),
+        onSelected: (value) {
+          switch (value) {
+            case 'score':
+              headToHead();
+            case 'remove':
+              onRemove();
+            case 'safety':
+              showUserSafetySheet(
                 context,
                 ref,
                 userId: friend.userId,
                 username: friend.username,
-                avatarEmoji: friend.avatarEmoji,
-              ),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        '@${friend.username}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodyLarge
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(Icons.leaderboard_outlined,
-                        size: 14, color: AppColors.textSecondary),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Remove friend',
-            onPressed: busy ? null : onRemove,
-            icon: Icon(Icons.person_remove_outlined,
-                size: 20, color: AppColors.textSecondary),
-          ),
-          IconButton(
-            tooltip: 'Report or block @${friend.username}',
-            onPressed: busy
-                ? null
-                : () => showUserSafetySheet(
-                      context,
-                      ref,
-                      userId: friend.userId,
-                      username: friend.username,
-                    ),
-            icon:
-                Icon(Icons.more_vert, size: 18, color: AppColors.textSecondary),
-          ),
+              );
+          }
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'score', child: Text('Head-to-head')),
+          PopupMenuItem(value: 'remove', child: Text('Remove friend')),
+          PopupMenuItem(value: 'safety', child: Text('Report or block')),
         ],
       ),
+    );
+  }
+}
+
+/// Decline (quiet) and accept (yellow) as one compact pair.
+class _AnswerButtons extends StatelessWidget {
+  const _AnswerButtons({
+    required this.busy,
+    required this.acceptLabel,
+    required this.onAccept,
+    required this.onDecline,
+  });
+
+  final bool busy;
+  final String acceptLabel;
+  final VoidCallback onAccept;
+  final VoidCallback onDecline;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'Decline',
+          onPressed: busy ? null : onDecline,
+          icon: Icon(Icons.close, color: AppColors.textSecondary),
+        ),
+        ElevatedButton(
+          onPressed: busy ? null : onAccept,
+          style: rowActionStyle(),
+          child: Text(acceptLabel),
+        ),
+      ],
     );
   }
 }
@@ -509,58 +462,19 @@ class _RequestTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: AppColors.panelDecoration(accent: AppColors.neonGreen),
-      child: Row(
-        children: [
-          AuraAvatar(
-            emoji: request.fromAvatarEmoji,
-            username: request.fromName,
-            size: 38,
-            color: AppColors.neonGreen,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '@${request.fromName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  'wants to be friends',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Decline',
-            onPressed: busy ? null : onDecline,
-            icon: Icon(Icons.close, color: AppColors.danger),
-          ),
-          ElevatedButton(
-            onPressed: busy ? null : onAccept,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.neonGreen,
-              foregroundColor: AppColors.background,
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              textStyle:
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-            child: const Text('ACCEPT'),
-          ),
-        ],
+    return AppListRow(
+      leading: AuraAvatar(
+        emoji: request.fromAvatarEmoji,
+        username: request.fromName,
+        size: 40,
+      ),
+      title: '@${request.fromName}',
+      subtitle: 'wants to be friends',
+      trailing: _AnswerButtons(
+        busy: busy,
+        acceptLabel: 'Accept',
+        onAccept: onAccept,
+        onDecline: onDecline,
       ),
     );
   }
@@ -581,61 +495,18 @@ class _InviteTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: AppColors.panelDecoration(accent: AppColors.neonYellow),
-      child: Row(
-        children: [
-          Icon(Icons.emoji_events, color: AppColors.warningText, size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  invite.questTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  'invited by @${invite.inviterName}',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: AppColors.textSecondary),
-                ),
-                if (invite.rules != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    invite.rules!,
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: AppColors.textPrimary),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Decline',
-            onPressed: busy ? null : onDecline,
-            icon: Icon(Icons.close, color: AppColors.danger),
-          ),
-          ElevatedButton(
-            onPressed: busy ? null : onAccept,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.neonGreen,
-              foregroundColor: AppColors.background,
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              textStyle:
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-            child: const Text('JOIN'),
-          ),
-        ],
+    return AppListRow(
+      leading: const QuestIconBox(Icons.flag_outlined),
+      title: invite.questTitle,
+      subtitle: [
+        'from @${invite.inviterName}',
+        if (invite.rules != null) invite.rules!,
+      ].join(' · '),
+      trailing: _AnswerButtons(
+        busy: busy,
+        acceptLabel: 'Join',
+        onAccept: onAccept,
+        onDecline: onDecline,
       ),
     );
   }
@@ -648,122 +519,16 @@ class _NudgeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: AppColors.panelDecoration(accent: AppColors.neonPink),
-      child: Row(
-        children: [
-          const Text('👉', style: TextStyle(fontSize: 18)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '@${nudge.fromName}',
-                    style: TextStyle(
-                      color: AppColors.socialText,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const TextSpan(text: ' poked you in '),
-                  TextSpan(
-                    text: nudge.questTitle,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-              style: textTheme.bodyMedium,
-            ),
-          ),
-          if (nudge.reaction != null) ...[
-            const SizedBox(width: 8),
-            Text('you ${nudge.reaction}',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: AppColors.textSecondary)),
-          ],
-          const SizedBox(width: 8),
-          Text(
-            nudge.timeAgo(DateTime.now()),
-            style:
-                textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyHint extends StatelessWidget {
-  const _EmptyHint({
-    required this.icon,
-    required this.text,
-    this.motif,
-    this.title,
-  });
-
-  final IconData icon;
-  final String text;
-
-  /// When set, renders a rich centered empty state with a theme-tinted
-  /// vector spot illustration instead of the compact icon row.
-  final SpotMotif? motif;
-  final String? title;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    if (motif == null) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: AppColors.panelDecoration(accent: AppColors.textSecondary),
-        child: Row(
-          children: [
-            Icon(icon, color: AppColors.textSecondary, size: 20),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                text,
-                style: textTheme.bodySmall
-                    ?.copyWith(color: AppColors.textSecondary),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: AppColors.panelDecoration(accent: AppColors.outline),
-      child: Column(
-        children: [
-          SpotIllustration(motif: motif!, size: 44),
-          const SizedBox(height: 8),
-          if (title != null) ...[
-            Text(
-              title!,
-              textAlign: TextAlign.center,
-              style:
-                  textTheme.titleMedium?.copyWith(color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 5),
-          ],
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-        ],
-      ),
+    final reaction =
+        nudge.reaction == null ? null : PokeReactions.of(nudge.reaction!);
+    return AppListRow(
+      leading: QuestIconBox(Icons.touch_app_outlined, size: 36, muted: true),
+      title: '@${nudge.fromName} poked you',
+      subtitle: [
+        nudge.questTitle,
+        if (reaction != null) 'you: ${reaction.$2}',
+      ].join(' · '),
+      value: nudge.timeAgo(DateTime.now()),
     );
   }
 }

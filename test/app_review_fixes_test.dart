@@ -149,9 +149,9 @@ void main() {
   });
 
   test('CheckinPeriod.currentLabel speaks of the current period', () {
-    expect(CheckinPeriod.daily.currentLabel, 'TODAY');
-    expect(CheckinPeriod.weekly.currentLabel, 'THIS WEEK');
-    expect(CheckinPeriod.monthly.currentLabel, 'THIS MONTH');
+    expect(CheckinPeriod.daily.currentLabel, 'Today');
+    expect(CheckinPeriod.weekly.currentLabel, 'This week');
+    expect(CheckinPeriod.monthly.currentLabel, 'This month');
   });
 
   group('ClockQuickButton', () {
@@ -177,7 +177,7 @@ void main() {
 
     testWidgets('offers START on a quest day', (tester) async {
       await pump(tester, _quest(clock: true));
-      expect(find.text('START'), findsOneWidget);
+      expect(find.text('Start'), findsOneWidget);
       expect(button(tester).onPressed, isNotNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -189,7 +189,7 @@ void main() {
           if (d != today) d
       ];
       await pump(tester, _quest(clock: true, weekdays: otherDays));
-      expect(find.text('RESTS TODAY'), findsOneWidget);
+      expect(find.text('Rests today'), findsOneWidget);
       expect(button(tester).onPressed, isNull);
       await tester.pumpWidget(const SizedBox());
     });

@@ -27,6 +27,7 @@ abstract class AppRoutes {
   /// The 4th tab was the Shop; the shop is per-quest now (opened from
   /// a challenge card), so this slot became the player's profile.
   static const String profile = '/profile';
+  static const String settings = '/profile/settings';
 }
 
 /// The GoRouter instance, exposed through Riverpod.
@@ -142,6 +143,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               path: AppRoutes.profile,
               builder: (context, state) =>
                   ThemeScope(builder: (_) => ProfileScreen()),
+              routes: [
+                GoRoute(
+                  path: 'settings',
+                  builder: (context, state) =>
+                      ThemeScope(builder: (_) => const SettingsScreen()),
+                ),
+              ],
             ),
           ]),
         ],
@@ -150,7 +158,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
     // Simple fallback for unknown routes.
     errorBuilder: (context, state) => Scaffold(
-      appBar: AppBar(title: const Text('PAGE NOT FOUND')),
+      appBar: AppBar(title: const Text('Page not found')),
       body: Center(
           child: Padding(
               padding: const EdgeInsets.all(24),
@@ -159,7 +167,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 const SizedBox(height: 16),
                 ElevatedButton(
                     onPressed: () => context.go(AppRoutes.home),
-                    child: const Text('BACK TO HOME')),
+                    child: const Text('Back to home')),
               ]))),
     ),
   );

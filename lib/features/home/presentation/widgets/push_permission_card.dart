@@ -107,7 +107,7 @@ class _PushPermissionCardState extends ConsumerState<PushPermissionCard> {
                     size: 20, color: AppColors.accentText),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('DON\'T GET AMBUSHED',
+                  child: Text('Don\'t get ambushed',
                       style: textTheme.headlineSmall?.copyWith(
                           color: AppColors.accentText, fontSize: 17)),
                 ),
@@ -130,7 +130,7 @@ class _PushPermissionCardState extends ConsumerState<PushPermissionCard> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.check, size: 18),
-              label: const Text('TURN ON NOTIFICATIONS'),
+              label: const Text('Turn on notifications'),
             ),
             const SizedBox(height: 4),
             TextButton(

@@ -11,7 +11,10 @@ import '../../domain/momentum.dart';
 /// Renders nothing until there is something to say: before the numbers
 /// are in, without a connection, and for a player without a quest.
 class MomentumCard extends ConsumerWidget {
-  const MomentumCard({super.key});
+  const MomentumCard({super.key, this.today});
+
+  /// Today's tally, e.g. "1 of 4 quests done", shown under the streak.
+  final String? today;
 
   static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -53,7 +56,9 @@ class MomentumCard extends ConsumerWidget {
 
     final textTheme = Theme.of(context).textTheme;
     final editorial = AppColors.activeType == AppThemeType.editorial;
-    final (title, detail) = _copy(momentum);
+    final (title, streakDetail) = _copy(momentum);
+    final detail =
+        today == null ? streakDetail : '${streakDetail.split('.').first} · $today';
     final alive = momentum.current > 0;
     final activeDays =
         momentum.week.where((d) => d.$2 == MomentumDay.active).length;
@@ -64,39 +69,50 @@ class MomentumCard extends ConsumerWidget {
       child: ExcludeSemantics(
         child: Container(
           key: const Key('momentum-card'),
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: editorial
-              ? const EdgeInsets.only(bottom: 16)
-              : const EdgeInsets.all(14),
-          decoration: editorial
-              ? BoxDecoration(
-                  border: Border(bottom: BorderSide(color: AppColors.outline)))
-              : AppColors.panelDecoration(accent: AppColors.neonYellow),
+          padding: AppSpace.card,
+          decoration: AppColors.panelDecoration(accent: AppColors.neonYellow),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Text(alive ? '🔥' : '🌱',
-                      style: const TextStyle(fontSize: 26)),
-                  const SizedBox(width: 12),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: alive
+                          ? (editorial ? AppColors.neonPink : AppColors.neonCyan)
+                          : AppColors.surfaceLight,
+                    ),
+                    child: Icon(
+                        alive
+                            ? Icons.local_fire_department_outlined
+                            : Icons.eco_outlined,
+                        size: 24,
+                        color: alive
+                            ? readableOn(editorial
+                                ? AppColors.neonPink
+                                : AppColors.neonCyan)
+                            : AppColors.textPrimary),
+                  ),
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title,
-                            style: textTheme.titleMedium?.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w800)),
+                        Text(title, style: textTheme.headlineSmall),
+                        const SizedBox(height: 2),
                         Text(detail,
-                            style: textTheme.bodySmall
+                            style: textTheme.bodyMedium
                                 ?.copyWith(color: AppColors.textSecondary)),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.lg),
               Row(
                 children: [
                   for (final (day, state) in momentum.week)
@@ -129,8 +145,8 @@ class _DayMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final (Color fill, Color edge, IconData? icon) = switch (state) {
       MomentumDay.active => (
-          AppColors.neonGreen,
-          AppColors.neonGreen,
+          AppColors.textPrimary,
+          AppColors.textPrimary,
           Icons.check
         ),
       MomentumDay.missed => (
@@ -139,7 +155,7 @@ class _DayMark extends StatelessWidget {
           Icons.close
         ),
       MomentumDay.rest => (AppColors.surfaceLight, Colors.transparent, null),
-      MomentumDay.open => (Colors.transparent, AppColors.accentText, null),
+      MomentumDay.open => (Colors.transparent, AppColors.textSecondary, null),
     };
     return Column(
       children: [
@@ -151,10 +167,10 @@ class _DayMark extends StatelessWidget {
                 fontWeight: isToday ? FontWeight.w900 : FontWeight.w600,
               ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.sm),
         Container(
-          width: 24,
-          height: 24,
+          width: 28,
+          height: 28,
           decoration: BoxDecoration(
             color: fill,
             shape: BoxShape.circle,
@@ -163,9 +179,9 @@ class _DayMark extends StatelessWidget {
           child: icon == null
               ? null
               : Icon(icon,
-                  size: 14,
+                  size: 16,
                   color: state == MomentumDay.active
-                      ? readableOn(AppColors.neonGreen)
+                      ? AppColors.background
                       : AppColors.danger),
         ),
       ],

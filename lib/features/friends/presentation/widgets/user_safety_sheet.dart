@@ -171,7 +171,7 @@ class _UserSafetySheetState extends ConsumerState<_UserSafetySheet> {
               TextButton(
                 onPressed:
                     _busy ? null : () => setState(() => _reporting = false),
-                child: const Text('BACK'),
+                child: const Text('Back'),
               ),
             ] else ...[
               // ── Report ────────────────────────────────────
@@ -184,7 +184,7 @@ class _UserSafetySheetState extends ConsumerState<_UserSafetySheet> {
                   minimumSize: const Size(0, 50),
                 ),
                 icon: const Icon(Icons.flag_outlined, size: 18),
-                label: const Text('REPORT PLAYER'),
+                label: const Text('Report player'),
               ),
               const SizedBox(height: 10),
 
@@ -205,7 +205,7 @@ class _UserSafetySheetState extends ConsumerState<_UserSafetySheet> {
                   minimumSize: const Size(0, 50),
                 ),
                 icon: Icon(blocked ? Icons.lock_open : Icons.block, size: 18),
-                label: Text(blocked ? 'UNBLOCK PLAYER' : 'BLOCK PLAYER'),
+                label: Text(blocked ? 'Unblock player' : 'Block player'),
               ),
               const SizedBox(height: 10),
               Text(

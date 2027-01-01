@@ -39,7 +39,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  testWidgets('profile offers a way to grant the system permission',
+  testWidgets('settings offer a way to grant the system permission',
       (tester) async {
     await tester.pumpWidget(ProviderScope(overrides: [
       profileRepositoryProvider.overrideWithValue(_Repository()),
@@ -52,19 +52,19 @@ void main() {
       questRemindersProvider.overrideWith((ref) async => {}),
       notificationSettingsProvider
           .overrideWith((ref) async => const NotificationSettings()),
-    ], child: const MaterialApp(home: ProfileScreen())));
+    ], child: const MaterialApp(home: SettingsScreen())));
     await tester.pumpAndSettle();
 
     // No notification plugin is registered under test, so the service
     // reports "not determined" — the same state as a phone that has
     // never been asked, which is exactly the case under test.
-    final allow = find.widgetWithText(ElevatedButton, 'ALLOW NOTIFICATIONS');
+    final allow = find.widgetWithText(ElevatedButton, 'Allow notifications');
     await tester.scrollUntilVisible(allow, 300,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
 
     expect(allow, findsOneWidget);
-    expect(find.text('NOTHING CAN REACH YOU'), findsOneWidget);
+    expect(find.text('Nothing can reach you'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });

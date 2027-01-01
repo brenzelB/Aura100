@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/text/durations.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/action_feedback.dart';
 import '../../../../core/widgets/app_states.dart';
@@ -77,7 +78,7 @@ class _ClockControlsState extends ConsumerState<ClockControls> {
             ElevatedButton.icon(
               onPressed: busy || challenge.amIOut || rests ? null : _start,
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: Text(rests ? 'RESTS TODAY' : 'START THE CLOCK'),
+              label: Text(rests ? 'Rests today' : 'Start the clock'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.neonPurple,
                 foregroundColor: Colors.white,
@@ -146,7 +147,7 @@ class _RunningPanel extends ConsumerWidget {
                   color: suspicious ? AppColors.danger : AppColors.successText),
               const SizedBox(width: 6),
               Text(
-                'CLOCK RUNNING',
+                'Clock running',
                 style: textTheme.labelMedium?.copyWith(
                   color: suspicious ? AppColors.danger : AppColors.successText,
                   letterSpacing: 1,
@@ -188,7 +189,7 @@ class _RunningPanel extends ConsumerWidget {
                       ? null
                       : () => showClockStopSheet(context, ref, challenge),
                   icon: const Icon(Icons.stop_rounded, size: 20),
-                  label: const Text('STOP'),
+                  label: const Text('Stop'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.neonGreen,
                     foregroundColor: Colors.black,
@@ -290,7 +291,7 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
       context: context,
       initialTime:
           _startsAt ?? TimeOfDay.fromDateTime(session.startedAt.toLocal()),
-      helpText: 'WHEN DID IT ACTUALLY START?',
+      helpText: 'When did it actually start?',
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -310,7 +311,7 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
     final picked = await showTimePicker(
       context: context,
       initialTime: _endsAt ?? TimeOfDay.now(),
-      helpText: 'WHEN DID YOU ACTUALLY STOP?',
+      helpText: 'When did you actually stop?',
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -384,7 +385,7 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
         context: context,
         builder: (dialogContext) => AppDialog(
           backgroundColor: AppColors.surface,
-          title: const Text('DISCARD THIS RUN?'),
+          title: const Text('Discard this run?'),
           content: Text(
             '${formatStopwatch(elapsed)} on the clock will be thrown away. '
             'Nothing is logged and this cannot be undone.',
@@ -392,7 +393,7 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text('KEEP IT',
+              child: Text('Keep it',
                   style: TextStyle(color: AppColors.accentText)),
             ),
             TextButton(
@@ -450,7 +451,7 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'BANK THIS SESSION',
+                'Bank this session',
                 style: textTheme.labelMedium?.copyWith(
                   color: AppColors.successText,
                   letterSpacing: 1,
@@ -475,7 +476,7 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
               ),
               const SizedBox(height: 16),
               _Row(
-                label: 'STARTED',
+                label: 'Started',
                 value: _startDayLabel(started, now,
                     TimeOfDay.fromDateTime(started).format(context)),
                 trailing: Row(
@@ -490,12 +491,12 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
                                   _startDaysAgo = 0;
                                   _error = null;
                                 }),
-                        child: Text('RESET',
+                        child: Text('Reset',
                             style: TextStyle(color: AppColors.textSecondary)),
                       ),
                     TextButton(
                       onPressed: busy ? null : () => _pickStart(session),
-                      child: Text('CHANGE',
+                      child: Text('Change',
                           style: TextStyle(color: AppColors.accentText)),
                     ),
                   ],
@@ -510,9 +511,9 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
                   spacing: 6,
                   children: [
                     for (final day in const [
-                      (0, 'TODAY'),
-                      (1, 'YESTERDAY'),
-                      (2, '2 DAYS AGO'),
+                      (0, 'Today'),
+                      (1, 'Yesterday'),
+                      (2, '2 days ago'),
                     ])
                       ChoiceChip(
                         label: Text(day.$2),
@@ -529,7 +530,7 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
               ],
               const SizedBox(height: 8),
               _Row(
-                label: 'STOPPED',
+                label: 'Stopped',
                 value: _endsAt == null
                     ? 'now'
                     : TimeOfDay.fromDateTime(end).format(context),
@@ -546,12 +547,12 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
                                   _endsAt = null;
                                   _error = null;
                                 }),
-                        child: Text('NOW',
+                        child: Text('Now',
                             style: TextStyle(color: AppColors.textSecondary)),
                       ),
                     TextButton(
                       onPressed: busy ? null : _pickEnd,
-                      child: Text('CHANGE',
+                      child: Text('Change',
                           style: TextStyle(color: AppColors.accentText)),
                     ),
                   ],
@@ -585,7 +586,7 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
                     ? null
                     : () => _stop(session),
                 icon: const Icon(Icons.check_rounded, size: 20),
-                label: const Text('STOP & BANK'),
+                label: const Text('Stop & bank'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.neonGreen,
                   foregroundColor: Colors.black,
@@ -598,7 +599,7 @@ class _ClockStopSheetState extends ConsumerState<_ClockStopSheet> {
                 style: TextButton.styleFrom(
                   minimumSize: const Size(double.infinity, 48),
                 ),
-                child: Text('DISCARD — LOG NOTHING',
+                child: Text('Discard — log nothing',
                     style: TextStyle(color: AppColors.danger)),
               ),
             ],
@@ -708,21 +709,18 @@ class _ClockQuickButtonState extends ConsumerState<ClockQuickButton> {
     final session = sessionAsync.valueOrNull;
     final busy = ref.watch(clockControllerProvider(challenge.id)).isLoading;
     _syncTicker(session != null);
-    final minimum = Size(widget.expand ? double.infinity : 0, 48);
-    const textStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.w700);
+    final minimum = Size(widget.expand ? double.infinity : 0, 40);
+    const textStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w800);
 
     if (session != null) {
       return ElevatedButton.icon(
         key: const ValueKey('clock-quick-running'),
         onPressed:
             busy ? null : () => showClockStopSheet(context, ref, challenge),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.neonGreen,
-          foregroundColor: Colors.black,
-          minimumSize: minimum,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          textStyle: textStyle
-              .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        style: rowActionStyle(color: AppColors.neonGreen).copyWith(
+          minimumSize: WidgetStatePropertyAll(minimum),
+          textStyle: WidgetStatePropertyAll(textStyle
+              .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
         ),
         icon: const Icon(Icons.stop_rounded, size: 18),
         label: Text(formatStopwatch(session.elapsed(DateTime.now()))),
@@ -738,15 +736,11 @@ class _ClockQuickButtonState extends ConsumerState<ClockQuickButton> {
       onPressed: busy || unknown || rests || challenge.amIOut
           ? null
           : () => startClockWithFeedback(context, ref, challenge),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.neonPurple,
-        foregroundColor: Colors.white,
-        minimumSize: minimum,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        textStyle: textStyle,
+      style: rowActionStyle().copyWith(
+        minimumSize: WidgetStatePropertyAll(minimum),
       ),
       icon: const Icon(Icons.play_arrow_rounded, size: 18),
-      label: Text(rests ? 'RESTS TODAY' : 'START'),
+      label: Text(rests ? 'Rests today' : 'Start'),
     );
   }
 }

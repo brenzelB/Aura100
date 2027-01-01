@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// The one avatar of the app: an emoji (or the username's initial as a
-/// fallback) framed in Cyber-Pixel style.
+/// The one avatar of the app: a calm tinted disc with either the
+/// player's chosen line icon or the first letter of their name.
 ///
-/// Emojis are full-colour glyphs that would look pasted-on against the
-/// dark UI, so the FRAME does the styling: a dark disc, a neon ring in
-/// the caller's accent colour and a soft radial glow behind the glyph,
-/// which ties it into the app's look without touching the emoji itself.
+/// Emojis are not shown anywhere in the app. Older profiles may still
+/// store one; they fall back to the initial. A chosen icon is stored as
+/// `❖<name>` in `profiles.avatar_emoji`, which the column already allows.
 class AuraAvatar extends StatelessWidget {
   const AuraAvatar({
     super.key,
@@ -20,108 +19,116 @@ class AuraAvatar extends StatelessWidget {
     this.borderWidth = 1.5,
   });
 
-  /// The player's chosen emoji; null → initial letter.
+  /// The stored avatar value (`❖<icon>`); anything else → initial.
   final String? emoji;
 
   final String username;
   final double size;
 
-  /// Ring + glow colour (e.g. gold for a quest owner).
+  /// Optional ring, e.g. gold for a quest owner. No ring when null.
   final Color? color;
 
-  /// Outer neon halo — for hero spots like the profile card.
+  /// Kept for callers; a hero avatar gets an ink ring instead of a halo.
   final bool glow;
 
   final double borderWidth;
 
-  static IconData? _getIconData(String name) {
-    return switch (name) {
-      'face' => Icons.face,
-      'game' => Icons.sports_esports,
-      'rocket' => Icons.rocket_launch,
-      'trophy' => Icons.emoji_events,
-      'fire' => Icons.local_fire_department,
-      'shield' => Icons.shield,
-      'pets' => Icons.pets,
-      'run' => Icons.directions_run,
-      'gym' => Icons.fitness_center,
-      'heart' => Icons.favorite,
-      'star' => Icons.star,
-      'bolt' => Icons.flash_on,
-      'user' => Icons.account_circle,
-      'brain' => Icons.psychology,
-      'shapes' => Icons.category,
-      'puzzle' => Icons.extension,
-      _ => null,
-    };
+  /// The icons a player can pick, by their stored name.
+  static const iconNames = [
+    'face',
+    'game',
+    'rocket',
+    'trophy',
+    'fire',
+    'shield',
+    'pets',
+    'run',
+    'gym',
+    'heart',
+    'star',
+    'bolt',
+    'brain',
+    'shapes',
+    'puzzle',
+    'leaf',
+  ];
+
+  static IconData? iconFor(String name) => switch (name) {
+        'face' => Icons.face_outlined,
+        'game' => Icons.sports_esports_outlined,
+        'rocket' => Icons.rocket_launch_outlined,
+        'trophy' => Icons.emoji_events_outlined,
+        'fire' => Icons.local_fire_department_outlined,
+        'shield' => Icons.shield_outlined,
+        'pets' => Icons.pets,
+        'run' => Icons.directions_run,
+        'gym' => Icons.fitness_center,
+        'heart' => Icons.favorite_border,
+        'star' => Icons.star_border,
+        'bolt' => Icons.bolt,
+        'user' => Icons.person_outline,
+        'brain' => Icons.psychology_outlined,
+        'shapes' => Icons.category_outlined,
+        'puzzle' => Icons.extension_outlined,
+        'leaf' => Icons.eco_outlined,
+        _ => null,
+      };
+
+  /// A stable soft tint per player, so a list of friends is easy to scan.
+  static Color tintFor(String username) {
+    const light = [
+      Color(0xFFFFE59A),
+      Color(0xFFBFE6D3),
+      Color(0xFFDCD0F3),
+      Color(0xFFFFD3C2),
+      Color(0xFFC7DDF5),
+      Color(0xFFF2D6E6),
+    ];
+    const dark = [
+      Color(0xFF5A4A16),
+      Color(0xFF234A3A),
+      Color(0xFF3E3460),
+      Color(0xFF5A3426),
+      Color(0xFF263F5A),
+      Color(0xFF55304A),
+    ];
+    final palette = AppColors.isDark ? dark : light;
+    var hash = 0;
+    for (final unit in username.toLowerCase().codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    return palette[hash % palette.length];
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasEmoji = emoji != null && emoji!.isNotEmpty;
-    final resolvedColor = color ?? AppColors.neonCyan;
+    final stored = emoji ?? '';
+    final icon = stored.startsWith('❖') ? iconFor(stored.substring(1)) : null;
+    final ink = AppColors.isDark ? Colors.white : const Color(0xFF191919);
 
-    // Use textPrimary for high contrast readability of initials/icons inside the avatar
-    final contentColor = AppColors.textPrimary;
-
-    Widget? avatarContent;
-    if (hasEmoji) {
-      if (emoji!.startsWith('❖')) {
-        final iconName = emoji!.substring(1);
-        final iconData = _getIconData(iconName);
-        if (iconData != null) {
-          avatarContent = Icon(
-            iconData,
-            size: size * 0.5,
-            color: contentColor,
+    final content = icon != null
+        ? Icon(icon, size: size * 0.5, color: ink)
+        : Text(
+            username.isEmpty ? '?' : username.characters.first.toUpperCase(),
+            style: TextStyle(
+              color: ink,
+              fontSize: size * 0.42,
+              fontWeight: FontWeight.w800,
+              height: 1,
+            ),
           );
-        }
-      }
 
-      avatarContent ??= Text(
-        emoji!,
-        style: TextStyle(fontSize: size * 0.5),
-        textAlign: TextAlign.center,
-      );
-    } else {
-      avatarContent = Text(
-        username.isEmpty ? '?' : username[0].toUpperCase(),
-        style: TextStyle(
-          color: contentColor,
-          fontSize: size * 0.42,
-          fontWeight: FontWeight.w700,
-        ),
-      );
-    }
-
-    final isAuralis = AppColors.activeType == AppThemeType.auralis;
-    final isNeoBrutalist = AppColors.activeType == AppThemeType.neoBrutalist;
-    final isEditorial = AppColors.activeType == AppThemeType.editorial;
-
-    // Resolve contrast-safe background fills and gradients for each theme type:
-    Color? bgColor;
-    Gradient? bgGradient;
-
-    if (isAuralis || isEditorial) {
-      bgColor = AppColors
-          .surfaceLight; // Cream in Editorial, Light grey in Auralis (and dark-mode variations)
-    } else if (isNeoBrutalist) {
-      bgColor =
-          AppColors.surface; // White in light mode, Dark surface in dark mode
-    }
-
+    final ring = color ?? (glow ? AppColors.textPrimary : null);
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: bgColor,
-        gradient: bgGradient,
-        border: Border.all(color: resolvedColor, width: borderWidth),
-        boxShadow: null,
+        color: tintFor(username),
+        border: ring == null ? null : Border.all(color: ring, width: borderWidth),
       ),
-      child: avatarContent,
+      child: content,
     );
   }
 }

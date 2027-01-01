@@ -1,6 +1,5 @@
 import 'package:aura_quest/core/widgets/app_states.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/editorial_cover.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,6 +14,8 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/aura_avatar.dart';
+import '../../../../core/widgets/ui_kit.dart';
+import '../../../home/presentation/widgets/weekly_recap_card.dart';
 import '../../../auth/application/auth_providers.dart';
 import '../../../challenges/application/challenge_providers.dart';
 import '../../../challenges/domain/settlement.dart';
@@ -33,10 +34,8 @@ import '../../../../core/text/dates.dart';
 ///
 /// (This slot used to be the Shop — the shop is per-quest now and
 /// lives on the challenge cards.)
-class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({super.key});
-
-  static String _date(DateTime d) => formatDate(d);
+/// The account actions both the profile and its settings screen use.
+mixin _ProfileActions {
 
   /// Tap the avatar → pick an emoji from the phone keyboard.
   Future<void> _pickAvatar(
@@ -83,7 +82,7 @@ class ProfileScreen extends ConsumerWidget {
           side: BorderSide(color: AppColors.neonCyan.withValues(alpha: 0.5)),
         ),
         title: Text(
-          'CHANGE USERNAME',
+          'Change username',
           style: Theme.of(dialogContext)
               .textTheme
               .headlineSmall
@@ -120,7 +119,7 @@ class ProfileScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text('CANCEL',
+            child: Text('Cancel',
                 style: TextStyle(color: AppColors.textSecondary)),
           ),
           ElevatedButton(
@@ -129,7 +128,7 @@ class ProfileScreen extends ConsumerWidget {
                 Navigator.of(dialogContext).pop(controller.text.trim());
               }
             },
-            child: const Text('SAVE'),
+            child: const Text('Save'),
           ),
         ],
       ),
@@ -194,7 +193,7 @@ class ProfileScreen extends ConsumerWidget {
           ),
         ),
         title: Text(
-          'RESET LIFE STATS?',
+          'Reset life stats?',
           style: Theme.of(dialogContext).textTheme.headlineSmall?.copyWith(
                 color: AppColors.danger,
                 fontSize: 20,
@@ -211,7 +210,7 @@ class ProfileScreen extends ConsumerWidget {
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(
-              'CANCEL',
+              'Cancel',
               style: TextStyle(color: AppColors.accentText),
             ),
           ),
@@ -226,7 +225,7 @@ class ProfileScreen extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(12))
                   : null,
             ),
-            child: const Text('RESET STATS'),
+            child: const Text('Reset stats'),
           ),
         ],
       ),
@@ -268,7 +267,7 @@ class ProfileScreen extends ConsumerWidget {
           side: BorderSide(color: AppColors.danger.withValues(alpha: 0.6)),
         ),
         title: Text(
-          'DELETE ACCOUNT?',
+          'Delete account?',
           style: Theme.of(dialogContext)
               .textTheme
               .headlineSmall
@@ -299,7 +298,7 @@ class ProfileScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text('KEEP MY ACCOUNT',
+            child: Text('Keep my account',
                 style: TextStyle(color: AppColors.accentText)),
           ),
           ElevatedButton(
@@ -311,7 +310,7 @@ class ProfileScreen extends ConsumerWidget {
               foregroundColor: Theme.of(context).colorScheme.onError,
               minimumSize: const Size(0, 48),
             ),
-            child: const Text('DELETE'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -340,16 +339,32 @@ class ProfileScreen extends ConsumerWidget {
     // On success the session is gone and the router sends us to /login.
   }
 
+}
+
+class ProfileScreen extends ConsumerWidget with _ProfileActions {
+  const ProfileScreen({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
     final profileAsync = ref.watch(currentProfileProvider);
     final statsAsync = ref.watch(myStatsProvider);
     // Watched (not just read) so the controller survives its awaits.
     final busy = ref.watch(profileControllerProvider).isLoading;
-    final email = ref.watch(profileRepositoryProvider).currentEmail;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('PROFILE')),
+      appBar: AppBar(
+        title: const Text('Profile'),
+        actions: [
+          IconButton(
+            key: const ValueKey('profile-settings'),
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push(AppRoutes.settings),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
       body: RefreshIndicator(
         color: AppColors.neonCyan,
         backgroundColor: AppColors.surface,
@@ -364,124 +379,80 @@ class ProfileScreen extends ConsumerWidget {
             child: CircularProgressIndicator(color: AppColors.accentText),
           ),
           error: (error, _) => ListView(
-            padding: const EdgeInsets.all(24),
+            padding: AppSpace.page,
             children: [
               AppStatePanel(
                   title: 'Profile unavailable',
                   message: 'Check your connection and try again.',
                   icon: Icons.cloud_off,
-                  actionLabel: 'RETRY',
+                  actionLabel: 'Try again',
                   onAction: () => ref.invalidate(currentProfileProvider)),
             ],
           ),
           data: (profile) {
             if (profile == null) {
               return ListView(
-                padding: const EdgeInsets.all(24),
+                padding: AppSpace.page,
                 children: [
                   Text(
                     'Offline skeleton mode - no profile to show.',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
+                    style: textTheme.bodyMedium
                         ?.copyWith(color: AppColors.textSecondary),
                   ),
                 ],
               );
             }
+            final stats = statsAsync.valueOrNull;
 
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(20),
+              padding: AppSpace.page,
               children: [
-                if (AppColors.activeType == AppThemeType.editorial)
-                  const EditorialCover(
-                      title: 'A work in progress.',
-                      chapter: 'THE PERSONAL EDIT',
-                      compact: true,
-                      subtitle: 'Your story, one meaningful moment at a time.'),
                 _IdentityCard(
                   profile: profile,
+                  stats: stats,
                   busy: busy,
-                  onRename: () => _rename(context, ref, profile),
                   onPickAvatar: () => _pickAvatar(context, ref, profile),
                 ),
-                const SizedBox(height: 24),
-
-                // ── Stats ────────────────────────────────────
-                Text(
-                  'PLAYER STATS',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(color: AppColors.neonPurple),
-                ),
-                const SizedBox(height: 12),
-                statsAsync.when(
-                  data: (stats) => stats == null
-                      ? const SizedBox.shrink()
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                              Card(
-                                  child: Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                                'LEVEL ${stats.level} · ${stats.lifetimeXp} XP',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleLarge),
-                                            const SizedBox(height: 8),
-                                            LinearProgressIndicator(
-                                                value: stats.xpInLevel / 500),
-                                            const SizedBox(height: 8),
-                                            Text(
-                                                '${500 - stats.xpInLevel} XP to the next level'),
-                                            Text(
-                                                '100 XP per confirmed unit · up to 500 per day (the day resets at ${formatDailyReset()} your time). Your XP stays when you spend Aura or leave a quest.'),
-                                          ]))),
-                              const SizedBox(height: 12),
-                              _StatsGrid(stats),
-                              const SizedBox(height: 28),
-                              BadgeShelf(
-                                badges: PlayerBadge.build(
-                                  stats: stats,
-                                  trophies:
-                                      ref.watch(trophiesProvider).valueOrNull ??
-                                          const [],
-                                  bestStreak: ref
-                                          .watch(momentumProvider)
-                                          .valueOrNull
-                                          ?.best ??
-                                      0,
-                                ),
-                              ),
-                            ]),
-                  loading: () => Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                          color: AppColors.neonPurple),
+                if (stats != null) ...[
+                  const SizedBox(height: AppSpace.md),
+                  StatRow(stats: [
+                    StatItem('', 'Aura',
+                        valueWidget: AuraAmount(stats.totalAura,
+                            style: textTheme.titleLarge),
+                        semanticValue: '${stats.totalAura}'),
+                    StatItem('${stats.totalCheckins}', 'Check-ins'),
+                    StatItem(
+                        '${ref.watch(momentumProvider).valueOrNull?.best ?? 0}',
+                        'Best streak'),
+                  ]),
+                  BadgeShelf(
+                    badges: PlayerBadge.build(
+                      stats: stats,
+                      trophies:
+                          ref.watch(trophiesProvider).valueOrNull ?? const [],
+                      bestStreak:
+                          ref.watch(momentumProvider).valueOrNull?.best ?? 0,
                     ),
                   ),
-                  error: (error, _) => Text(
-                    'Could not load stats. Please try again.',
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: AppColors.danger),
+                ] else if (statsAsync.hasError)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.md),
+                    child: Text(
+                      'Could not load stats. Pull to try again.',
+                      style: textTheme.bodySmall
+                          ?.copyWith(color: AppColors.danger),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 28),
+
+                // Last week's numbers moved here from Home.
+                const SizedBox(height: AppSpace.section),
+                const WeeklyRecapCard(alwaysShow: true),
 
                 // ── A year of habit, one square per day ──────
+                const SizedBox(height: AppSpace.lg),
                 const ActivityHeatmap(),
-                const SizedBox(height: 28),
 
                 // ── Trophy room (collapsed by default) ───────
                 Builder(builder: (context) {
@@ -489,232 +460,10 @@ class ProfileScreen extends ConsumerWidget {
                       ref.watch(trophiesProvider).valueOrNull ?? const [];
                   if (trophies.isEmpty) return const SizedBox.shrink();
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 28),
+                    padding: const EdgeInsets.only(top: AppSpace.section),
                     child: _TrophyRoom(trophies: trophies),
                   );
                 }),
-
-                // ── Design Theme ─────────────────────────────
-                Text(
-                  'LOOK & FEEL',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(color: AppColors.accentText),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration:
-                      AppColors.panelDecoration(accent: AppColors.neonCyan),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Pick a style that feels like you.',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 16),
-                      _ThemeSelectorRow(
-                        currentTheme: ref.watch(themeProvider).type,
-                        currentMode: ref.watch(themeProvider).mode,
-                        onThemeChanged: (themeType) {
-                          ref.read(themeProvider.notifier).setTheme(themeType);
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      Divider(
-                        color: AppColors.outline,
-                        height: 1,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'APPEARANCE',
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(color: AppColors.neonPurple),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Choose a comfortable background for your style.',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 12),
-                      _ModeSelectorRow(
-                        currentMode: ref.watch(themeProvider).mode,
-                        currentTheme: ref.watch(themeProvider).type,
-                        onModeChanged: (mode) {
-                          ref.read(themeProvider.notifier).setMode(mode);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 28),
-
-                const FeedbackSettingsSection(),
-                const SizedBox(height: 28),
-
-                // ── Notifications ────────────────────────────
-                const NotificationSettingsSection(),
-                const SizedBox(height: 32),
-
-                // ── Account ──────────────────────────────────
-                Text(
-                  'ACCOUNT',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(color: AppColors.accentText),
-                ),
-                const SizedBox(height: 12),
-                _InfoRow(
-                  icon: Icons.mail_outline,
-                  label: 'Email',
-                  value: email ?? '-',
-                ),
-                _InfoRow(
-                  icon: Icons.cake_outlined,
-                  label: 'Member since',
-                  value: _date(profile.createdAt),
-                ),
-                const SizedBox(height: 4),
-
-                // Pflicht, sobald die App an Dritte geht - und ohne
-                // Verlinkung aus der App nuetzt die Seite wenig.
-                _LegalLink(
-                  icon: Icons.privacy_tip_outlined,
-                  label: 'Privacy policy',
-                  url: '$_legalBaseUrl#datenschutz',
-                ),
-                _LegalLink(
-                  icon: Icons.gavel_outlined,
-                  label: 'Legal notice',
-                  url: '$_legalBaseUrl#impressum',
-                ),
-                _LegalLink(
-                  icon: Icons.groups_2_outlined,
-                  label: 'Community guidelines',
-                  url: '$_legalBaseUrl#community',
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: busy ? null : () => _signOut(context, ref),
-                  icon: const Icon(Icons.logout, size: 18),
-                  label: const Text('SIGN OUT'),
-                ),
-                const SizedBox(height: 32),
-
-                // ── Danger zone ──────────────────────────────
-                Text(
-                  'DANGER ZONE',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(color: AppColors.danger),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(
-                        AppColors.activeType == AppThemeType.editorial
-                            ? 24
-                            : 14),
-                    border: Border.all(
-                      color: AppColors.danger.withValues(alpha: 0.4),
-                      width: 1.0,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Finish or leave all active quests and settle pending duels before resetting. The reset clears your check-ins, purchases and Aura balances. All XP is deleted and your level returns to 0.',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: busy
-                            ? null
-                            : () => _resetStats(context, ref, profile),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.danger,
-                          side: BorderSide(
-                            color: AppColors.danger,
-                            width: 1.0,
-                          ),
-                          minimumSize: const Size(0, 48),
-                          shape: AppColors.activeType == AppThemeType.editorial
-                              ? RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12))
-                              : null,
-                        ),
-                        icon: busy
-                            ? SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: AppColors.danger),
-                              )
-                            : const Icon(Icons.refresh, size: 18),
-                        label: const Text('RESET LIFE STATS'),
-                      ),
-                      const SizedBox(height: 20),
-                      Divider(
-                          color: AppColors.danger.withValues(alpha: 0.2),
-                          height: 1),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Deleting your account removes every quest, '
-                        'check-in and friendship for good.',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: busy
-                            ? null
-                            : () => _deleteAccount(context, ref, profile),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.danger,
-                          side: BorderSide(
-                            color: AppColors.danger,
-                            width: 1.0,
-                          ),
-                          minimumSize: const Size(0, 48),
-                          shape: AppColors.activeType == AppThemeType.editorial
-                              ? RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12))
-                              : null,
-                        ),
-                        icon: busy
-                            ? SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: AppColors.danger),
-                              )
-                            : const Icon(Icons.delete_forever, size: 18),
-                        label: const Text('DELETE ACCOUNT'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
               ],
             );
           },
@@ -724,182 +473,277 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-/// Avatar + name + rename button.
-class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({
-    required this.profile,
-    required this.busy,
-    required this.onRename,
-    required this.onPickAvatar,
-  });
-
-  final Profile profile;
-  final bool busy;
-  final VoidCallback onRename;
-  final VoidCallback onPickAvatar;
+/// Everything that is set once and rarely touched again: look, sound,
+/// notifications and the account. Lives behind the gear on the profile.
+class SettingsScreen extends ConsumerWidget with _ProfileActions {
+  const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
+    final profile = ref.watch(currentProfileProvider).valueOrNull;
+    final busy = ref.watch(profileControllerProvider).isLoading;
+    final email = ref.watch(profileRepositoryProvider).currentEmail;
+    final theme = ref.watch(themeProvider);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-      decoration:
-          AppColors.panelDecoration(accent: AppColors.neonCyan, glow: true),
-      child: Column(
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        padding: AppSpace.page,
         children: [
-          // Tap the avatar itself to change it — plus an explicit
-          // hint underneath, since a tappable image isn't obvious.
-          InkWell(
-            onTap: busy ? null : onPickAvatar,
-            customBorder: const CircleBorder(),
-            child: Tooltip(
-                message: 'Change avatar',
-                child: Stack(
-                  alignment: Alignment.bottomRight,
-                  children: [
-                    AuraAvatar(
-                      emoji: profile.avatarEmoji,
-                      username: profile.username,
-                      size: 60,
-                      glow: true,
-                      borderWidth: 2,
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: AppColors.neonCyan,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.edit,
-                          size: 16, color: readableOn(AppColors.neonCyan)),
-                    ),
-                  ],
-                )),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            '@${profile.username}',
-            textAlign: TextAlign.center,
-            style: textTheme.headlineMedium
-                ?.copyWith(color: AppColors.textPrimary),
-          ),
-          const SizedBox(height: 12),
-          TextButton.icon(
-            onPressed: busy ? null : onRename,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.accentText,
-              textStyle:
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          // ── Look ─────────────────────────────────────────
+          const SectionHeader('Look', top: 0),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _ThemeSelectorRow(
+                  currentTheme: theme.type,
+                  currentMode: theme.mode,
+                  onThemeChanged: (themeType) =>
+                      ref.read(themeProvider.notifier).setTheme(themeType),
+                ),
+                const SizedBox(height: AppSpace.md),
+                Divider(color: AppColors.outline, height: 1),
+                const SizedBox(height: AppSpace.md),
+                Text('Background', style: textTheme.titleSmall),
+                const SizedBox(height: AppSpace.sm),
+                _ModeSelectorRow(
+                  currentMode: theme.mode,
+                  currentTheme: theme.type,
+                  onModeChanged: (mode) =>
+                      ref.read(themeProvider.notifier).setMode(mode),
+                ),
+              ],
             ),
-            icon: const Icon(Icons.edit, size: 14),
-            label: const Text('CHANGE USERNAME'),
           ),
+          const SizedBox(height: AppSpace.section),
+          const FeedbackSettingsSection(),
+          const SizedBox(height: AppSpace.section),
+          const NotificationSettingsSection(),
+
+          // ── Account ──────────────────────────────────────
+          const SectionHeader('Account'),
+          GroupedCard(children: [
+            if (profile != null)
+              AppListRow(
+                leading: Icon(Icons.alternate_email,
+                    color: AppColors.textSecondary),
+                title: 'Username',
+                value: '@${profile.username}',
+                chevron: true,
+                onTap: busy ? null : () => _rename(context, ref, profile),
+              ),
+            AppListRow(
+              leading: Icon(Icons.mail_outline, color: AppColors.textSecondary),
+              title: 'Email',
+              value: email ?? '-',
+            ),
+            if (profile != null)
+              AppListRow(
+                leading:
+                    Icon(Icons.cake_outlined, color: AppColors.textSecondary),
+                title: 'Member since',
+                value: formatDate(profile.createdAt),
+              ),
+            AppListRow(
+              leading: Icon(Icons.logout, color: AppColors.textSecondary),
+              title: 'Sign out',
+              onTap: busy ? null : () => _signOut(context, ref),
+            ),
+          ]),
+
+          // ── Legal ────────────────────────────────────────
+          // Pflicht, sobald die App an Dritte geht - und ohne
+          // Verlinkung aus der App nuetzt die Seite wenig.
+          const SectionHeader('About'),
+          GroupedCard(children: [
+            _LegalLink(
+              icon: Icons.privacy_tip_outlined,
+              label: 'Privacy policy',
+              url: '$_legalBaseUrl#datenschutz',
+            ),
+            _LegalLink(
+              icon: Icons.gavel_outlined,
+              label: 'Legal notice',
+              url: '$_legalBaseUrl#impressum',
+            ),
+            _LegalLink(
+              icon: Icons.groups_2_outlined,
+              label: 'Community guidelines',
+              url: '$_legalBaseUrl#community',
+            ),
+          ]),
+
+          // ── Danger zone ──────────────────────────────────
+          if (profile != null) ...[
+            const SectionHeader('Danger zone'),
+            GroupedCard(children: [
+              AppListRow(
+                key: const ValueKey('settings-reset-stats'),
+                leading: Icon(Icons.refresh, color: AppColors.danger),
+                title: 'Reset life stats',
+                titleColor: AppColors.danger,
+                subtitle: 'Clears check-ins, purchases, Aura and all XP. '
+                    'Finish or leave active quests first.',
+                onTap: busy ? null : () => _resetStats(context, ref, profile),
+              ),
+              AppListRow(
+                key: const ValueKey('settings-delete-account'),
+                leading: Icon(Icons.delete_outline, color: AppColors.danger),
+                title: 'Delete account',
+                titleColor: AppColors.danger,
+                subtitle: 'Removes every quest, check-in and friendship '
+                    'for good.',
+                onTap:
+                    busy ? null : () => _deleteAccount(context, ref, profile),
+              ),
+            ]),
+          ],
         ],
       ),
     );
   }
 }
 
-class _StatsGrid extends StatelessWidget {
-  const _StatsGrid(this.stats);
+/// Avatar + name + rename button.
+class _IdentityCard extends StatelessWidget {
+  const _IdentityCard({
+    required this.profile,
+    required this.stats,
+    required this.busy,
+    required this.onPickAvatar,
+  });
 
-  final PlayerStats stats;
+  final Profile profile;
+  final PlayerStats? stats;
+  final bool busy;
+  final VoidCallback onPickAvatar;
+
+  void _explainXp(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AppDialog(
+        title: const Text('How XP works'),
+        content: Text(
+          '100 XP per confirmed unit, up to 500 per day. The day resets at '
+          '${formatDailyReset()} your time. Your XP stays when you spend '
+          'Aura or leave a quest. Every 500 XP is a new level.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final tiles = [
-      (Icons.bolt, '${stats.totalAura}', 'total aura', AppColors.neonPurple),
-      (
-        Icons.emoji_events,
-        '${stats.activeQuests}',
-        'active quests',
-        AppColors.neonYellow
-      ),
-      (
-        Icons.flag,
-        '${stats.questsJoined}',
-        'quests joined',
-        AppColors.neonCyan
-      ),
-      (
-        Icons.check_circle,
-        '${stats.totalCheckins}',
-        'check-ins',
-        AppColors.neonGreen
-      ),
-      (
-        Icons.workspace_premium,
-        '${stats.gearOwned}',
-        'gear owned',
-        AppColors.neonPurple
-      ),
-      (Icons.group, '${stats.friends}', 'friends', AppColors.neonPink),
-    ];
+    final textTheme = Theme.of(context).textTheme;
+    final stats = this.stats;
 
-    return LayoutBuilder(
-        builder: (context, constraints) => GridView.count(
-              crossAxisCount: constraints.maxWidth < 340 ||
-                      MediaQuery.textScalerOf(context).scale(1) > 1.3
-                  ? 2
-                  : 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: constraints.maxWidth /
-                  (constraints.maxWidth < 340 ||
-                          MediaQuery.textScalerOf(context).scale(1) > 1.3
-                      ? 2
-                      : 3) /
-                  (135 * MediaQuery.textScalerOf(context).scale(1)),
-              children: [
-                for (final (icon, value, label, color) in tiles)
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: AppColors.panelDecoration(accent: color),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        ThemeIcon(
-                          icon: icon,
-                          matrixChar: switch (icon) {
-                            Icons.bolt => '[A]',
-                            Icons.emoji_events => '[Q]',
-                            Icons.flag => '[J]',
-                            Icons.check_circle => '[C]',
-                            Icons.workspace_premium => '[G]',
-                            Icons.group => '[F]',
-                            _ => '[?]'
-                          },
-                          color: color,
-                          size: 18,
-                        ),
-                        const SizedBox(height: 6),
-                        FittedBox(
-                          child: Text(
-                            value,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(color: AppColors.textPrimary),
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              // Tap the avatar to change it; the pen badge says so.
+              Semantics(
+                button: true,
+                label: 'Change avatar',
+                child: InkWell(
+                  onTap: busy ? null : onPickAvatar,
+                  customBorder: const CircleBorder(),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AuraAvatar(
+                        emoji: profile.avatarEmoji,
+                        username: profile.username,
+                        size: 56,
+                      ),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.outline),
                           ),
+                          child: Icon(Icons.edit,
+                              size: 12, color: AppColors.textPrimary),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          label,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                  color: AppColors.textSecondary, fontSize: 12),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '@${profile.username}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.headlineSmall,
+                    ),
+                    if (stats != null)
+                      Text(
+                        'Level ${stats.level} · ${stats.lifetimeXp} XP',
+                        style: textTheme.bodyMedium
+                            ?.copyWith(color: AppColors.textSecondary),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (stats != null) ...[
+            const SizedBox(height: AppSpace.md),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: stats.xpInLevel / 500,
+                minHeight: 8,
+              ),
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${500 - stats.xpInLevel} XP to level ${stats.level + 1}',
+                    style: textTheme.bodySmall
+                        ?.copyWith(color: AppColors.textSecondary),
+                  ),
+                ),
+                SizedBox(
+                  height: 32,
+                  width: 32,
+                  child: IconButton(
+                    key: const ValueKey('profile-xp-info'),
+                    tooltip: 'How XP works',
+                    padding: EdgeInsets.zero,
+                    iconSize: 18,
+                    onPressed: () => _explainXp(context),
+                    icon: Icon(Icons.info_outline,
+                        color: AppColors.textSecondary),
+                  ),
+                ),
               ],
-            ));
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -931,7 +775,7 @@ class _TrophyRoomState extends ConsumerState<_TrophyRoom> {
           side: BorderSide(color: AppColors.outline),
         ),
         title: Text(
-          'REMOVE FROM ROOM?',
+          'Remove from room?',
           style: Theme.of(dialogContext)
               .textTheme
               .headlineSmall
@@ -949,7 +793,7 @@ class _TrophyRoomState extends ConsumerState<_TrophyRoom> {
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child:
-                Text('KEEP', style: TextStyle(color: AppColors.textSecondary)),
+                Text('Keep', style: TextStyle(color: AppColors.textSecondary)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -958,7 +802,7 @@ class _TrophyRoomState extends ConsumerState<_TrophyRoom> {
               foregroundColor: Theme.of(context).colorScheme.onError,
               minimumSize: const Size(0, 48),
             ),
-            child: const Text('REMOVE'),
+            child: const Text('Remove'),
           ),
         ],
       ),
@@ -996,9 +840,9 @@ class _TrophyRoomState extends ConsumerState<_TrophyRoom> {
             child: Row(
               children: [
                 Text(
-                  'TROPHIES',
-                  style: textTheme.headlineSmall
-                      ?.copyWith(color: AppColors.warningText),
+                  'Trophies',
+                  style: textTheme.titleLarge
+                      ?.copyWith(color: AppColors.textPrimary),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1030,7 +874,7 @@ class _TrophyRoomState extends ConsumerState<_TrophyRoom> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    'Swipe an entry aside, or use the ✕, to clear it out.',
+                    'Swipe an entry aside, or use the close button, to clear it out.',
                     style: textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),
@@ -1091,7 +935,7 @@ class _TrophyTile extends StatelessWidget {
                     ),
                     if (trophy.perfect) ...[
                       const SizedBox(width: 6),
-                      const Text('✨', style: TextStyle(fontSize: 12)),
+                      Icon(Icons.auto_awesome, size: 12, color: AppColors.warningText),
                     ],
                   ],
                 ),
@@ -1196,58 +1040,12 @@ class _LegalLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return InkWell(
+    return AppListRow(
+      leading: Icon(icon, color: AppColors.textSecondary),
+      title: label,
+      trailing:
+          Icon(Icons.open_in_new, size: 16, color: AppColors.textSecondary),
       onTap: () => _open(context),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: AppColors.textSecondary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label,
-                  style: textTheme.bodyMedium
-                      ?.copyWith(color: AppColors.textSecondary)),
-            ),
-            Icon(Icons.open_in_new, size: 15, color: AppColors.textSecondary),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: AppColors.textSecondary),
-          const SizedBox(width: 12),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(label, style: textTheme.bodySmall),
-                SelectableText(value, style: textTheme.bodyMedium),
-              ])),
-        ],
-      ),
     );
   }
 }
@@ -1362,7 +1160,7 @@ class _ModeOptionCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              mode.displayName.toUpperCase(),
+              mode.displayName,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,

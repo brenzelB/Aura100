@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/editorial_cover.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/app_states.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/theme/motion.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../application/challenge_providers.dart';
 import '../../domain/challenge.dart';
 import '../widgets/challenge_card.dart';
@@ -20,24 +21,18 @@ class ChallengesScreen extends ConsumerWidget {
     final challengesAsync = ref.watch(myChallengesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('MY QUESTS'), actions: [
+      appBar: AppBar(title: const Text('Quests'), actions: [
         IconButton(
           tooltip: 'Join with a code',
-          icon: const Icon(Icons.key),
+          icon: const Icon(Icons.key_outlined),
           onPressed: () => JoinByCodeSheet.show(context),
         ),
+        IconButton(
+          tooltip: 'Create a quest',
+          icon: const Icon(Icons.add),
+          onPressed: () => CreateChallengeSheet.show(context),
+        ),
       ]),
-      floatingActionButton: (challengesAsync.valueOrNull?.isEmpty ?? true)
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => CreateChallengeSheet.show(context),
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'NEW QUEST',
-                style:
-                    TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5),
-              ),
-            ),
       body: RefreshIndicator(
         color: AppColors.neonYellow,
         backgroundColor: AppColors.surface,
@@ -74,26 +69,20 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(20),
+      padding: AppSpace.page,
       children: [
-        if (AppColors.activeType == AppThemeType.editorial)
-          const EditorialCover(
-              title: 'Your next chapter.',
-              compact: true,
-              chapter: 'THE QUEST EDIT',
-              subtitle: 'Every great habit starts somewhere.'),
         AppStatePanel(
             title: 'Your next chapter starts here.',
             message:
                 'Train, learn or break a habit. Start solo, or bring your friends along.',
             icon: Icons.flag_outlined,
-            actionLabel: 'NEW QUEST',
+            actionLabel: 'New quest',
             onAction: () => CreateChallengeSheet.show(context)),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpace.md),
         TextButton.icon(
           onPressed: () => JoinByCodeSheet.show(context),
-          icon: const Icon(Icons.key, size: 16),
-          label: const Text('JOIN A FRIEND WITH A CODE'),
+          icon: const Icon(Icons.key_outlined, size: 18),
+          label: const Text('Join a friend with a code'),
         ),
       ],
     );
@@ -127,7 +116,7 @@ class _ErrorState extends StatelessWidget {
         Center(
           child: OutlinedButton(
             onPressed: onRetry,
-            child: const Text('RETRY'),
+            child: const Text('Try again'),
           ),
         ),
       ],
@@ -145,7 +134,6 @@ class _GroupedQuestList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final editorial = AppColors.activeType == AppThemeType.editorial;
     final active = <Challenge>[];
     final waiting = <Challenge>[];
     final finished = <Challenge>[];
@@ -159,50 +147,28 @@ class _GroupedQuestList extends StatelessWidget {
       }
     }
     final sections = [
-      ('ACTIVE', active),
-      ('WAITING TO START', waiting),
-      ('FINISHED', finished),
+      ('Active', active),
+      ('Waiting to start', waiting),
+      ('Finished', finished),
     ].where((s) => s.$2.isNotEmpty).toList();
-    // A single group needs no heading - it would only push cards down.
-    final showHeadings = sections.length > 1;
 
-    final children = <Widget>[
-      if (editorial)
-        const EditorialCover(
-            title: 'Make room for more.',
-            chapter: 'THE QUEST EDIT',
-            compact: true,
-            subtitle: 'Build a habit. Break a pattern. Surprise yourself.'),
-    ];
+    final children = <Widget>[];
     var index = 0;
     for (final (title, quests) in sections) {
-      if (showHeadings) {
-        children.add(Padding(
-          padding: EdgeInsets.only(top: children.isEmpty ? 0 : 8, bottom: 12),
-          child: Semantics(
-            header: true,
-            child: Text(
-              '$title · ${quests.length}',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
-                  ?.copyWith(color: AppColors.textSecondary, letterSpacing: 1),
-            ),
-          ),
-        ));
-      }
-      for (final quest in quests) {
-        children.add(StaggeredEntrance(
-          delay: StaggeredEntrance.forIndex(index++),
-          child: ChallengeCard(challenge: quest),
-        ));
-      }
+      children.add(SectionHeader(title,
+          trailing: '${quests.length}',
+          top: children.isEmpty ? AppSpace.sm : AppSpace.section));
+      children.add(StaggeredEntrance(
+        delay: StaggeredEntrance.forIndex(index++),
+        child: GroupedCard(children: [
+          for (final quest in quests) ChallengeCard(challenge: quest),
+        ]),
+      ));
     }
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      // Extra bottom padding so the FAB never covers a card.
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+      padding: AppSpace.page,
       children: children,
     );
   }

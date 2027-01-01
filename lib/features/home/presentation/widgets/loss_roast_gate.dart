@@ -64,7 +64,7 @@ class _LossRoastGateState extends ConsumerState<LossRoastGate> {
             side: BorderSide(color: AppColors.danger),
           ),
           title: Text(
-            'QUEST FAILED',
+            'Quest failed',
             textAlign: TextAlign.center,
             style: Theme.of(dialogContext)
                 .textTheme
@@ -74,7 +74,7 @@ class _LossRoastGateState extends ConsumerState<LossRoastGate> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('💀', style: TextStyle(fontSize: 40)),
+              Icon(Icons.heart_broken_outlined, size: 40, color: AppColors.textPrimary),
               const SizedBox(height: 14),
               Text(
                 '"$roast"',
@@ -107,7 +107,7 @@ class _LossRoastGateState extends ConsumerState<LossRoastGate> {
                   foregroundColor: Theme.of(context).colorScheme.onError,
                   minimumSize: const Size(0, 48),
                 ),
-                child: const Text('YES, I AM A LOSER'),
+                child: const Text('Yes, I am a loser'),
               ),
             ),
           ],

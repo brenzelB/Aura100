@@ -50,7 +50,7 @@ Future<void> _openSchedule(WidgetTester tester, DateTime now) async {
   await tester.pumpAndSettle();
   await tester.enterText(
       find.widgetWithText(TextFormField, 'Quest name'), 'Start today');
-  await tester.tap(find.text('NEXT'));
+  await tester.tap(find.text('Next'));
   await tester.pumpAndSettle();
 }
 

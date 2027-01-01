@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/widgets/ui_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -163,10 +165,10 @@ class _JoinByCodeSheetState extends ConsumerState<JoinByCodeSheet> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : Text(preview == null
-                        ? 'FIND QUEST'
+                        ? 'Find quest'
                         : preview.alreadyJoined
-                            ? 'OPEN QUEST'
-                            : 'JOIN QUEST'),
+                            ? 'Open quest'
+                            : 'Join quest'),
               ),
             ),
           ],
@@ -223,9 +225,7 @@ class _PreviewCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            ExcludeSemantics(
-                child: Text(QuestSymbol.of(quest),
-                    style: const TextStyle(fontSize: 26))),
+            QuestIconBox(QuestSymbol.of(quest)),
             const SizedBox(width: 12),
             Expanded(
                 child: Text(quest.title,

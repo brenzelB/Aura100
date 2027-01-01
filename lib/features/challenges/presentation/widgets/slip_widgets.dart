@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../../../core/feedback/interaction_feedback.dart';
 import '../../../../core/theme/motion.dart';
 import '../../application/challenge_providers.dart';
@@ -105,25 +106,22 @@ class SlipButton extends StatelessWidget {
 
     return OutlinedButton.icon(
       onPressed: busy ? null : onPressed,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(color: color.withValues(alpha: 0.6)),
-        minimumSize: Size(0, compact ? 40 : 46),
-        padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 16),
-        textStyle: TextStyle(
-          fontSize: compact ? 12 : 14,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+      style: compact
+          ? rowActionStyle(quiet: true, color: broken ? AppColors.danger : null)
+          : OutlinedButton.styleFrom(
+              foregroundColor: color,
+              side: BorderSide(color: color.withValues(alpha: 0.6)),
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
       icon: busy
           ? SizedBox(
               width: 14,
               height: 14,
               child: CircularProgressIndicator(strokeWidth: 2, color: color),
             )
-          : Icon(broken ? Icons.add : Icons.remove_circle_outline,
-              size: compact ? 15 : 18),
-      label: Text(broken ? 'LOG ANYWAY' : 'I SLIPPED'),
+          : Icon(broken ? Icons.add : Icons.remove_circle_outline, size: 16),
+      label: Text(broken ? 'Log anyway' : 'I slipped'),
     );
   }
 }
@@ -182,7 +180,7 @@ Future<void> logSlipAndReveal(
                 '$left left in the budget.'),
     backgroundColor: left == 0 ? AppColors.neonYellow : AppColors.textSecondary,
     action: SnackBarAction(
-      label: 'UNDO',
+      label: 'Undo',
       textColor: AppColors.background,
       onPressed: () async {
         final undone = await ref
@@ -259,7 +257,7 @@ class _SlipFailedDialogState extends State<_SlipFailedDialog>
                 Icon(Icons.block, size: 44, color: AppColors.danger),
                 const SizedBox(height: 10),
                 Text(
-                  'LIMIT BROKEN',
+                  'Limit broken',
                   style: textTheme.headlineSmall?.copyWith(
                       color: AppColors.danger, fontWeight: FontWeight.w900),
                 ),
@@ -292,8 +290,8 @@ class _SlipFailedDialogState extends State<_SlipFailedDialog>
                   ),
                   child: Text(
                     result.shielded
-                        ? '🛡 Streak Shield absorbed the strike'
-                        : '−1 strike · ⚡${result.aura} left',
+                        ? 'Streak Shield absorbed the strike'
+                        : '−1 strike · ${result.aura} Aura left',
                     style: textTheme.bodyMedium?.copyWith(
                       color: result.shielded
                           ? AppColors.successText
@@ -323,7 +321,7 @@ class _SlipFailedDialogState extends State<_SlipFailedDialog>
                 foregroundColor: AppColors.background,
                 minimumSize: const Size(0, 48),
               ),
-              child: const Text('OWN IT'),
+              child: const Text('Own it'),
             ),
           ),
         ],

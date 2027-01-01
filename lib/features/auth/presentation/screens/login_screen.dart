@@ -540,7 +540,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     )
                   : const Icon(Icons.mail_outline),
               label: Text(
-                _isSignUp ? 'CREATE ACCOUNT' : 'SIGN IN WITH EMAIL',
+                _isSignUp ? 'Create account' : 'Sign in with email',
               ),
             ),
             const SizedBox(height: 16),
@@ -569,7 +569,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         OutlinedButton.icon(
           onPressed: isLoading ? null : _signInWithGoogle,
           icon: const Icon(Icons.g_mobiledata, size: 28),
-          label: const Text('CONTINUE WITH GOOGLE'),
+          label: const Text('Continue with Google'),
         ),
         if (defaultTargetPlatform == TargetPlatform.iOS) ...[
           const SizedBox(height: 12),
@@ -617,7 +617,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            recovery ? 'RESET YOUR PASSWORD' : 'CHECK YOUR INBOX',
+            recovery ? 'Reset your password' : 'Check your inbox',
             textAlign: TextAlign.center,
             style:
                 textTheme.headlineSmall?.copyWith(color: AppColors.accentText),
@@ -676,7 +676,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.check),
-            label: Text(recovery ? 'CONTINUE' : 'CONFIRM'),
+            label: Text(recovery ? 'Continue' : 'Confirm'),
           ),
           const SizedBox(height: 14),
           Text(
@@ -695,7 +695,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             icon: const Icon(Icons.refresh, size: 18),
             // The countdown is the honest reason the button is dead —
             // a greyed-out button with no explanation reads as a bug.
-            label: Text(waiting ? 'RESEND IN ${_cooldown}s' : 'RESEND CODE'),
+            label: Text(waiting ? 'RESEND IN ${_cooldown}s' : 'Resend code'),
           ),
           const SizedBox(height: 8),
           TextButton(
@@ -726,7 +726,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Icon(Icons.lock_open, size: 34, color: AppColors.successText),
           const SizedBox(height: 14),
           Text(
-            'NEW PASSWORD',
+            'New password',
             textAlign: TextAlign.center,
             style:
                 textTheme.headlineSmall?.copyWith(color: AppColors.successText),
@@ -767,7 +767,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.check),
-            label: const Text('SET PASSWORD'),
+            label: const Text('Set password'),
           ),
         ],
       ),

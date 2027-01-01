@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
+
 import 'challenge.dart';
 
-/// The emoji a quest wears in lists.
+/// The line icon a quest wears in lists.
 ///
 /// Every quest used to carry the same trophy, so a list of five looked
 /// like the same quest five times. The symbol is read from the title,
@@ -12,13 +14,13 @@ import 'challenge.dart';
 abstract class QuestSymbol {
   /// Ordered: the first match wins, so narrow meanings come before broad
   /// ones ("cold shower" before "water").
-  static const _rules = <(String, List<String>)>[
-    ('🚿', ['shower', 'dusche', 'duschen']),
-    ('🍔', ['junk*', 'fast food', 'burger']),
-    ('🍽️', ['fasting', 'fast', 'fasten', 'intervallfasten']),
-    ('🧘', ['meditat*', 'yoga', 'mindful*', 'breath*', 'achtsam*', 'atem*']),
+  static const _rules = <(IconData, List<String>)>[
+    (Icons.shower_outlined, ['shower', 'dusche', 'duschen']),
+    (Icons.fastfood_outlined, ['junk*', 'fast food', 'burger']),
+    (Icons.restaurant_outlined, ['fasting', 'fast', 'fasten', 'intervallfasten']),
+    (Icons.self_improvement, ['meditat*', 'yoga', 'mindful*', 'breath*', 'achtsam*', 'atem*']),
     (
-      '📵',
+      Icons.mobile_off_outlined,
       [
         'doomscroll*',
         'scrolling',
@@ -31,10 +33,10 @@ abstract class QuestSymbol {
         'bildschirm*'
       ]
     ),
-    ('🚭', ['smok*', 'cigarett*', 'vape', 'vaping', 'rauch*', 'zigarett*']),
-    ('💧', ['water', 'hydrat*', 'wasser', 'litre*', 'liter*']),
+    (Icons.smoke_free, ['smok*', 'cigarett*', 'vape', 'vaping', 'rauch*', 'zigarett*']),
+    (Icons.water_drop_outlined, ['water', 'hydrat*', 'wasser', 'litre*', 'liter*']),
     (
-      '🍺',
+      Icons.no_drinks_outlined,
       [
         'alcohol',
         'beer',
@@ -46,10 +48,10 @@ abstract class QuestSymbol {
         'wein'
       ]
     ),
-    ('🍬', ['sugar', 'sweets', 'candy', 'snack*', 'zucker*', 'süß*']),
-    ('☕', ['coffee', 'caffeine', 'kaffee', 'koffein']),
+    (Icons.cake_outlined, ['sugar', 'sweets', 'candy', 'snack*', 'zucker*', 'süß*']),
+    (Icons.coffee_outlined, ['coffee', 'caffeine', 'kaffee', 'koffein']),
     (
-      '🥗',
+      Icons.eco_outlined,
       [
         'salad',
         'vegetable*',
@@ -64,13 +66,13 @@ abstract class QuestSymbol {
         'kochen'
       ]
     ),
-    ('😴', ['sleep*', 'bed', 'bedtime', 'schlaf*', 'bett']),
-    ('🚴', ['bike', 'cycl*', 'fahrrad*', 'radfahren', 'rad']),
-    ('🏊', ['swim*', 'schwimm*']),
-    ('🏃', ['run', 'running', 'jog*', 'lauf*', 'marathon', '5k', '10k run']),
-    ('🚶', ['walk*', 'steps', 'schritte', 'spazier*', 'gehen']),
+    (Icons.bedtime_outlined, ['sleep*', 'bed', 'bedtime', 'schlaf*', 'bett']),
+    (Icons.directions_bike, ['bike', 'cycl*', 'fahrrad*', 'radfahren', 'rad']),
+    (Icons.pool, ['swim*', 'schwimm*']),
+    (Icons.directions_run, ['run', 'running', 'jog*', 'lauf*', 'marathon', '5k', '10k run']),
+    (Icons.directions_walk, ['walk*', 'steps', 'schritte', 'spazier*', 'gehen']),
     (
-      '🏋️',
+      Icons.fitness_center,
       [
         'gym',
         'workout*',
@@ -84,7 +86,7 @@ abstract class QuestSymbol {
       ]
     ),
     (
-      '💪',
+      Icons.sports_gymnastics,
       [
         'push-up*',
         'pushup*',
@@ -99,14 +101,14 @@ abstract class QuestSymbol {
         'sit-up*'
       ]
     ),
-    ('🤸', ['stretch*', 'mobility', 'dehn*']),
+    (Icons.accessibility_new, ['stretch*', 'mobility', 'dehn*']),
     (
-      '📚',
+      Icons.menu_book_outlined,
       ['read', 'reading', 'book*', 'pages', 'lesen', 'buch', 'bücher', 'seiten']
     ),
-    ('✍️', ['journal*', 'diary', 'writ*', 'tagebuch', 'schreib*']),
+    (Icons.edit_note, ['journal*', 'diary', 'writ*', 'tagebuch', 'schreib*']),
     (
-      '🗣️',
+      Icons.translate,
       [
         'language*',
         'spanish',
@@ -121,10 +123,10 @@ abstract class QuestSymbol {
         'spanisch'
       ]
     ),
-    ('💻', ['code', 'coding', 'program*', 'leetcode']),
-    ('🎓', ['study*', 'learn*', 'lern*', 'homework', 'hausaufgabe*', 'uni']),
+    (Icons.code, ['code', 'coding', 'program*', 'leetcode']),
+    (Icons.school_outlined, ['study*', 'learn*', 'lern*', 'homework', 'hausaufgabe*', 'uni']),
     (
-      '🎸',
+      Icons.music_note_outlined,
       [
         'guitar',
         'piano',
@@ -136,19 +138,19 @@ abstract class QuestSymbol {
         'practice'
       ]
     ),
-    ('🎨', ['draw*', 'paint*', 'sketch*', 'zeichn*', 'malen']),
-    ('⏰', ['wake*', 'early', 'aufsteh*', 'morning', 'morgen*']),
-    ('🧹', ['clean*', 'tidy*', 'putz*', 'aufräum*', 'haushalt', 'chore*']),
-    ('💰', ['save', 'saving', 'money', 'budget', 'sparen', 'geld', 'spend*']),
-    ('🐶', ['dog', 'hund', 'gassi']),
-    ('🦷', ['floss*', 'teeth', 'zähne', 'zahnseide']),
-    ('🎯', ['focus', 'fokus', 'deep work', 'konzentr*']),
+    (Icons.palette_outlined, ['draw*', 'paint*', 'sketch*', 'zeichn*', 'malen']),
+    (Icons.alarm, ['wake*', 'early', 'aufsteh*', 'morning', 'morgen*']),
+    (Icons.cleaning_services_outlined, ['clean*', 'tidy*', 'putz*', 'aufräum*', 'haushalt', 'chore*']),
+    (Icons.savings_outlined, ['save', 'saving', 'money', 'budget', 'sparen', 'geld', 'spend*']),
+    (Icons.pets, ['dog', 'hund', 'gassi']),
+    (Icons.clean_hands_outlined, ['floss*', 'teeth', 'zähne', 'zahnseide']),
+    (Icons.center_focus_strong_outlined, ['focus', 'fokus', 'deep work', 'konzentr*']),
   ];
 
   static final _compiled = [
-    for (final (emoji, words) in _rules)
+    for (final (icon, words) in _rules)
       (
-        emoji,
+        icon,
         RegExp(
           // \b does not know umlauts, so word edges are spelled out.
           '(?:^|[^a-z0-9äöüß])(?:'
@@ -159,19 +161,20 @@ abstract class QuestSymbol {
   ];
 
   /// The symbol for [challenge]; falls back to one per quest type.
-  static String of(Challenge challenge) =>
+  static IconData of(Challenge challenge) =>
       fromTitle(challenge.title) ??
       switch (challenge.goalType) {
-        GoalType.avoid => '🛡️',
-        GoalType.progress => challenge.isClock ? '⏱️' : '📈',
-        GoalType.check => '🏆',
+        GoalType.avoid => Icons.shield_outlined,
+        GoalType.progress =>
+          challenge.isClock ? Icons.timer_outlined : Icons.trending_up,
+        GoalType.check => Icons.flag_outlined,
       };
 
   /// Null when the title says nothing recognisable.
-  static String? fromTitle(String title) {
+  static IconData? fromTitle(String title) {
     final text = title.toLowerCase();
-    for (final (emoji, pattern) in _compiled) {
-      if (pattern.hasMatch(text)) return emoji;
+    for (final (icon, pattern) in _compiled) {
+      if (pattern.hasMatch(text)) return icon;
     }
     return null;
   }

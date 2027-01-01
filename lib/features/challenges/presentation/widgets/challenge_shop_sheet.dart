@@ -89,7 +89,7 @@ class _ChallengeShopSheetState extends ConsumerState<ChallengeShopSheet> {
 
       if (newBalance != null && mounted) {
         messenger.showSnackBar(AppSnackBar(
-          content: Text('🔥 Targeted Roast sent! ⚡$newBalance left.'),
+          content: Text('Targeted roast sent. $newBalance Aura left.'),
           backgroundColor: AppColors.neonPurple,
         ));
       }
@@ -109,8 +109,8 @@ class _ChallengeShopSheetState extends ConsumerState<ChallengeShopSheet> {
         final to = formatTime(armed.endsAt);
         messenger.showSnackBar(AppSnackBar(
           content: Text(armed.isRunning
-              ? '🌑 Blackout live — they are locked out until $to.'
-              : '🌑 Blackout armed — $from to $to.'),
+              ? 'Blackout live. They are locked out until $to.'
+              : 'Blackout armed: $from to $to.'),
           backgroundColor: AppColors.neonPurple,
         ));
       }
@@ -127,7 +127,7 @@ class _ChallengeShopSheetState extends ConsumerState<ChallengeShopSheet> {
     if (newBalance == null) return; // error → surfaced by ref.listen
 
     messenger.showSnackBar(AppSnackBar(
-      content: Text('🛒 "${benefit.title}" unlocked! ⚡$newBalance left.'),
+      content: Text('"${benefit.title}" unlocked. $newBalance Aura left.'),
       backgroundColor: AppColors.neonPurple,
     ));
   }
@@ -161,10 +161,10 @@ class _ChallengeShopSheetState extends ConsumerState<ChallengeShopSheet> {
             const EditorialCover(
                 title: 'A little extra.',
                 compact: true,
-                chapter: 'THE PERKS EDIT',
+                chapter: 'The perks edit',
                 subtitle: 'Give your next move a twist.'),
           Text(
-            'QUEST PERKS',
+            'Quest perks',
             textAlign: TextAlign.center,
             style:
                 textTheme.headlineMedium?.copyWith(color: AppColors.neonPurple),
@@ -214,7 +214,7 @@ class _ChallengeShopSheetState extends ConsumerState<ChallengeShopSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('EGO DUEL · FREE', style: textTheme.titleLarge),
+                    Text('Ego duel · free', style: textTheme.titleLarge),
                     const SizedBox(height: 8),
                     const Text('Rock, paper, scissors. The loser gets roasted. '
                         'No Aura stakes, transfers or XP rewards.'),
@@ -226,7 +226,7 @@ class _ChallengeShopSheetState extends ConsumerState<ChallengeShopSheet> {
                               final opponent = await showDialog<QuestMember>(
                                   context: context,
                                   builder: (dialogContext) => AlertDialog(
-                                        title: const Text('PICK YOUR RIVAL'),
+                                        title: const Text('Pick your rival'),
                                         content: SizedBox(
                                             width: 400,
                                             child: Consumer(
@@ -277,7 +277,7 @@ class _ChallengeShopSheetState extends ConsumerState<ChallengeShopSheet> {
                                           TextButton(
                                               onPressed: () =>
                                                   Navigator.pop(dialogContext),
-                                              child: const Text('CLOSE'))
+                                              child: const Text('Close'))
                                         ],
                                       ));
                               if (opponent == null || !context.mounted) return;
@@ -286,7 +286,7 @@ class _ChallengeShopSheetState extends ConsumerState<ChallengeShopSheet> {
                                   opponent: opponent);
                             },
                       icon: const Icon(Icons.back_hand_outlined),
-                      label: const Text('CHALLENGE A FRIEND'),
+                      label: const Text('Challenge a friend'),
                     ),
                   ],
                 ),
@@ -444,7 +444,7 @@ class _BenefitTile extends StatelessWidget {
             )
           else if (benefit.owned)
             Text(
-              'OWNED ✓',
+              'Owned',
               style: textTheme.bodySmall?.copyWith(
                 color: AppColors.successText,
                 fontWeight: FontWeight.w700,
@@ -497,7 +497,7 @@ class _BuyButton extends StatelessWidget {
               child: CircularProgressIndicator(
                   strokeWidth: 2, color: AppColors.background),
             )
-          : Text('⚡ $cost'),
+          : Text('$cost Aura'),
     );
   }
 }
@@ -583,10 +583,10 @@ class __TargetedRoastFlowDialogState
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('🔥', style: TextStyle(fontSize: 24)),
+              Icon(Icons.local_fire_department_outlined, size: 24, color: AppColors.textPrimary),
               const SizedBox(width: 6),
               Text(
-                'TARGETED ROAST',
+                'Targeted roast',
                 style: textTheme.titleMedium?.copyWith(
                   color: AppColors.neonPurple,
                   fontWeight: FontWeight.w900,
@@ -645,7 +645,7 @@ class __TargetedRoastFlowDialogState
                             ),
                           ),
                           Text(
-                            '⚡ ${_roastCost(1)} Aura',
+                            '${_roastCost(1)} Aura',
                             style: textTheme.bodySmall?.copyWith(
                               color: AppColors.neonPurple,
                               fontWeight: FontWeight.w600,
@@ -683,7 +683,7 @@ class __TargetedRoastFlowDialogState
                             ),
                           ),
                           Text(
-                            '⚡ ${_roastCost(2)} Aura',
+                            '${_roastCost(2)} Aura',
                             style: textTheme.bodySmall?.copyWith(
                               color: AppColors.neonPurple,
                               fontWeight: FontWeight.w600,
@@ -839,7 +839,7 @@ class __TargetedRoastFlowDialogState
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('CANCEL'),
+          child: const Text('Cancel'),
         ),
         ElevatedButton(
           onPressed:
@@ -859,7 +859,7 @@ class __TargetedRoastFlowDialogState
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text('🔥 SEND ROAST (⚡$_calculatedCost)'),
+              : Text('Send roast · $_calculatedCost Aura'),
         ),
       ],
     );
@@ -928,9 +928,9 @@ class _BlackoutFlowDialogState extends ConsumerState<_BlackoutFlowDialog> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('🌑', style: TextStyle(fontSize: 24)),
+              Icon(Icons.dark_mode_outlined, size: 24, color: AppColors.textPrimary),
               const SizedBox(width: 6),
-              Text('BLACKOUT',
+              Text('Blackout',
                   style: textTheme.titleMedium?.copyWith(
                     color: AppColors.neonPurple,
                     fontWeight: FontWeight.w900,
@@ -976,8 +976,7 @@ class _BlackoutFlowDialogState extends ConsumerState<_BlackoutFlowDialog> {
                         ),
                         child: Column(
                           children: [
-                            Text(Blackout.emojiFor(part),
-                                style: const TextStyle(fontSize: 18)),
+                            Icon(Blackout.iconFor(part), size: 18),
                             const SizedBox(height: 2),
                             Text(Blackout.labelFor(part),
                                 style: textTheme.bodySmall?.copyWith(
@@ -1099,7 +1098,7 @@ class _BlackoutFlowDialogState extends ConsumerState<_BlackoutFlowDialog> {
       actions: [
         TextButton(
           onPressed: _sending ? null : () => Navigator.of(context).pop(),
-          child: const Text('CANCEL'),
+          child: const Text('Cancel'),
         ),
         ElevatedButton(
           onPressed: (_target != null && !_sending) ? _send : null,

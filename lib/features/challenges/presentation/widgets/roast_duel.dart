@@ -48,7 +48,7 @@ class DuelSheet extends ConsumerWidget {
               children: [
                 Row(children: [
                   Expanded(
-                    child: Text('EGO DUEL',
+                    child: Text('Ego duel',
                         style: Theme.of(context).textTheme.headlineMedium),
                   ),
                   IconButton(
@@ -72,7 +72,7 @@ class DuelSheet extends ConsumerWidget {
                       onPressed: () =>
                           ref.invalidate(duelStateProvider(duel.id)),
                       icon: const Icon(Icons.refresh),
-                      label: const Text('TRY AGAIN'),
+                      label: const Text('Try again'),
                     ),
                   ]),
                   data: (game) => userId == null
@@ -98,7 +98,7 @@ class DuelSheet extends ConsumerWidget {
                       ? null
                       : () => ref.invalidate(duelStateProvider(duel.id)),
                   icon: const Icon(Icons.sync),
-                  label: const Text('REFRESH'),
+                  label: const Text('Refresh'),
                 ),
               ],
             ),
@@ -147,8 +147,8 @@ class _GameContent extends StatelessWidget {
           ),
         ),
         const Row(children: [
-          Expanded(child: Text('YOU', textAlign: TextAlign.center)),
-          Expanded(child: Text('THEM', textAlign: TextAlign.center)),
+          Expanded(child: Text('You', textAlign: TextAlign.center)),
+          Expanded(child: Text('Them', textAlign: TextAlign.center)),
         ]),
         if (lastMine != null && lastTheirs != null) ...[
           const SizedBox(height: 20),
@@ -165,11 +165,16 @@ class _GameContent extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(children: [
-                Text('ROUND ${game.round - 1}',
+                Text('Round ${game.round - 1}',
                     style: theme.textTheme.labelLarge),
                 const SizedBox(height: 8),
-                Text('${lastMine.symbol}  vs  ${lastTheirs.symbol}',
-                    style: const TextStyle(fontSize: 40)),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(lastMine.icon, size: 40),
+                  const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text('vs')),
+                  Icon(lastTheirs.icon, size: 40),
+                ]),
                 Text(lastMine == lastTheirs
                     ? 'A draw. Same ego, next round.'
                     : lastMine.beats(lastTheirs)
@@ -181,7 +186,7 @@ class _GameContent extends StatelessWidget {
         ],
         const SizedBox(height: 20),
         if (finished) ...[
-          Text(won ? 'EGO INTACT.' : 'EGO: LIGHTLY TOASTED.',
+          Text(won ? 'Ego intact.' : 'Ego: lightly toasted.',
               textAlign: TextAlign.center,
               style: theme.textTheme.headlineSmall),
           const SizedBox(height: 12),
@@ -209,13 +214,13 @@ class _GameContent extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(
                 onPressed: busy ? null : onAccept,
-                child: const Text('LET’S PLAY')),
+                child: const Text('Let’s play')),
             TextButton(
                 onPressed: busy ? null : onDecline,
-                child: const Text('NOT NOW')),
+                child: const Text('Not now')),
           ],
         ] else if (game.status == 'active') ...[
-          Text('ROUND ${game.round} · FIRST TO 3',
+          Text('Round ${game.round} · first to 3',
               textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
           const SizedBox(height: 12),
           Text(
@@ -241,8 +246,7 @@ class _GameContent extends StatelessWidget {
                           padding: const EdgeInsets.all(16)),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         ExcludeSemantics(
-                            child: Text(move.symbol,
-                                style: const TextStyle(fontSize: 32))),
+                            child: Icon(move.icon, size: 32)),
                         const SizedBox(height: 8),
                         Text(move.label),
                         if (game.myMove == move)
@@ -300,7 +304,7 @@ Future<void> startDuelFlow(
   final send = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-            title: const Text('EGO DUEL'),
+            title: const Text('Ego duel'),
             content: Text(
                 'Challenge @${opponent.username} to rock, paper, scissors. '
                 'First to three wins. The loser gets a cheeky roast. '
@@ -308,7 +312,7 @@ Future<void> startDuelFlow(
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('NOT NOW')),
+                  child: const Text('Not now')),
               FilledButton(
                   onPressed: () => Navigator.pop(context, true),
                   child: const Text('CHALLENGE')),

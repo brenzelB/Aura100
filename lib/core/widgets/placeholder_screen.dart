@@ -50,7 +50,7 @@ class PlaceholderScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             Text(
-              'COMING SOON',
+              'Coming soon',
               style: Theme.of(context)
                   .textTheme
                   .headlineSmall

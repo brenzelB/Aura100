@@ -11,6 +11,7 @@ import '../../../../core/theme/motion.dart';
 import '../../../../core/widgets/action_feedback.dart';
 import '../../../challenges/presentation/widgets/create_challenge_sheet.dart';
 import '../../../../core/text/dates.dart';
+import '../../../../core/text/poke_reactions.dart';
 import '../../../../core/text/roasts.dart';
 import '../../../challenges/application/challenge_providers.dart';
 import '../../../challenges/domain/challenge.dart';
@@ -33,10 +34,10 @@ import '../widgets/celebration_gate.dart';
 import '../widgets/momentum_card.dart';
 import '../widgets/blackout_notice_gate.dart';
 import '../widgets/push_permission_card.dart';
-import '../widgets/weekly_recap_card.dart';
 import '../widgets/robbed_notice_gate.dart';
 import '../widgets/targeted_roast_gate.dart';
 import '../../../../core/widgets/theme_components.dart';
+import '../../../../core/widgets/ui_kit.dart';
 
 /// Home tab — the daily cockpit. It answers three questions at a
 /// glance: what's due today, what is about to be lost, and who wants
@@ -46,7 +47,6 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final editorial = AppColors.activeType == AppThemeType.editorial;
     final activity = ref.watch(activitySummaryProvider);
     final agendaAsync = ref.watch(homeAgendaProvider);
     final profile = ref.watch(currentProfileProvider).valueOrNull;
@@ -62,21 +62,29 @@ class HomeScreen extends ConsumerWidget {
         .toSet();
 
     return Scaffold(
-      appBar: AppBar(
-          title: editorial
-              ? Row(mainAxisSize: MainAxisSize.min, children: [
-                  Image.asset('assets/icon/logo_mark.png',
-                      width: 26, height: 26, excludeFromSemantics: true),
-                  const SizedBox(width: 8),
-                  const Flexible(child: Text('Aura Quest')),
-                ])
-              : const Text('HOME'),
-          actions: [
-            IconButton(
-                tooltip: 'Create a quest',
-                icon: const Icon(Icons.add),
-                onPressed: () => CreateChallengeSheet.show(context)),
-          ]),
+      appBar: AppBar(title: const Text('Today'), actions: [
+        IconButton(
+            key: const ValueKey('home-activity-shortcut'),
+            tooltip: activity.count > 0
+                ? '${activity.count} new in Activity'
+                : 'Activity',
+            icon: Badge(
+                key: activity.count > 0
+                    ? const ValueKey('activity-unread-badge')
+                    : null,
+                isLabelVisible: activity.count > 0,
+                label: Text(activity.count > 99 ? '99+' : '${activity.count}'),
+                backgroundColor: AppColors.danger,
+                textColor: readableOn(AppColors.danger),
+                child: Icon(activity.count > 0
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_none)),
+            onPressed: () => context.push(AppRoutes.activity)),
+        IconButton(
+            tooltip: 'Create a quest',
+            icon: const Icon(Icons.add),
+            onPressed: () => CreateChallengeSheet.show(context)),
+      ]),
       body: RefreshIndicator(
         color: AppColors.neonCyan,
         backgroundColor: AppColors.surface,
@@ -120,162 +128,128 @@ class HomeScreen extends ConsumerWidget {
                   title: 'Your day is taking a moment',
                   message: 'Check your connection, then try again.',
                   icon: Icons.cloud_off_outlined,
-                  actionLabel: 'TRY AGAIN',
+                  actionLabel: 'Try again',
                   onAction: () => ref.invalidate(myChallengesProvider)),
             ],
           ),
           data: (loadedAgenda) {
             final agenda = loadedAgenda.withPendingCheckIns(pendingIds);
+            final pendingCount = agenda.done
+                .where((i) => pendingIds.contains(i.challenge.id))
+                .length;
+            final openItems =
+                agenda.open.where((i) => !i.isDoomed).toList(growable: false);
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              padding: AppSpace.page,
               children: [
                 const TargetedRoastRefresher(),
-                if (editorial) ...[
-                  Row(children: [
-                    Expanded(
-                        child: Text('Today',
-                            style: Theme.of(context).textTheme.displaySmall)),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push(AppRoutes.activity),
-                      icon: Badge(
-                          isLabelVisible: activity.count > 0,
-                          label: Text('${activity.count}'),
-                          backgroundColor: AppColors.textPrimary,
-                          textColor: AppColors.background,
-                          child:
-                              const Icon(Icons.notifications_none, size: 20)),
-                      label: const Text('Activity'),
-                    ),
-                  ]),
-                  const SizedBox(height: 6),
+                // One hero: the streak with today's tally under it. A
+                // player without a quest gets the greeting instead.
+                // Editorial keeps its masthead with the day's marks.
+                if (agenda.hasAnyQuest &&
+                    AppColors.activeType != AppThemeType.editorial &&
+                    ref.watch(momentumProvider).valueOrNull != null)
+                  MomentumCard(today: _todayTally(agenda, pendingCount))
+                else
+                  _TodayHeader(
+                      agenda: agenda,
+                      username: profile?.username,
+                      pendingCount: pendingCount),
+                if (agenda.hasAnyQuest &&
+                    AppColors.activeType == AppThemeType.editorial) ...[
+                  const SizedBox(height: AppSpace.md),
+                  const MomentumCard(),
                 ],
-                _TodayHeader(
-                    agenda: agenda,
-                    username: profile?.username,
-                    pendingCount: agenda.done
-                        .where((i) => pendingIds.contains(i.challenge.id))
-                        .length),
-                const SizedBox(height: 16),
-                // A player without a quest gets the invitation to start
-                // one below, not a streak they cannot build yet.
-                if (agenda.hasAnyQuest) const MomentumCard(),
-                if (!editorial && activity.count > 0) ...[
-                  ListTile(
-                    key: const ValueKey('home-activity-shortcut'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.notifications_active_outlined,
-                        color: AppColors.accentText),
-                    title: Text(ref.watch(activitySummaryProvider).label),
-                    subtitle: const Text('Open invitations and activity'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push(AppRoutes.activity),
+                if (syncNotice != null) ...[
+                  const SizedBox(height: AppSpace.md),
+                  AppCard(
+                    padding: const EdgeInsets.fromLTRB(
+                        AppSpace.lg, AppSpace.xs, AppSpace.xs, AppSpace.xs),
+                    child: Row(children: [
+                      const Icon(Icons.info_outline, size: 20),
+                      const SizedBox(width: AppSpace.md),
+                      Expanded(child: Text(syncNotice)),
+                      IconButton(
+                        tooltip: 'Dismiss',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => ref
+                            .read(offlineSyncNoticeProvider.notifier)
+                            .state = null,
+                      ),
+                    ]),
                   ),
-                  const SizedBox(height: 12),
                 ],
-                if (syncNotice != null)
-                  ListTile(
-                    leading: const Icon(Icons.info_outline),
-                    title: Text(syncNotice),
-                    trailing: IconButton(
-                      tooltip: 'Dismiss',
-                      icon: const Icon(Icons.close),
-                      onPressed: () => ref
-                          .read(offlineSyncNoticeProvider.notifier)
-                          .state = null,
-                    ),
-                  ),
-                // ── Open today ────────────────────────────────
+                // ── Comeback ──────────────────────────────────
                 if (comebacks.isNotEmpty) ...[
-                  _SectionTitle('COMEBACK', color: AppColors.neonGreen),
-                  for (final quest in comebacks)
-                    Card(
-                        child: ListTile(
-                      leading: const Icon(Icons.replay),
-                      title: Text(quest.title),
-                      subtitle: Text(_comebackMessage(quest)),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          context.push('${AppRoutes.challenges}/${quest.id}'),
-                    )),
-                  const SizedBox(height: 12),
+                  const SectionHeader('Comeback'),
+                  GroupedCard(children: [
+                    for (final quest in comebacks)
+                      AppListRow(
+                        leading: const Icon(Icons.replay),
+                        title: quest.title,
+                        subtitle: _comebackMessage(quest),
+                        chevron: true,
+                        onTap: () => context
+                            .push('${AppRoutes.challenges}/${quest.id}'),
+                      ),
+                  ]),
                 ],
-                _SectionTitle(
-                  editorial ? 'Your quests' : 'TODAY',
-                  color: AppColors.accentText,
-                ),
-                const SizedBox(height: 12),
-                if (agenda.open.every((i) => i.isDoomed))
+                // ── To do ─────────────────────────────────────
+                SectionHeader('To do',
+                    trailing: openItems.isEmpty
+                        ? null
+                        : '${openItems.length} '
+                            '${openItems.length == 1 ? 'quest' : 'quests'}'),
+                if (openItems.isEmpty)
                   _AllDoneCard(
                       hasQuests: agenda.totalRunning > 0,
                       restingCount: agenda.resting.length,
                       upcomingCount: agenda.upcoming.length,
                       hasLostQuests: agenda.doomed.isNotEmpty,
-                      waitingForSync: agenda.done
-                          .any((i) => pendingIds.contains(i.challenge.id)))
+                      waitingForSync: pendingCount > 0)
                 else
-                  for (final item in agenda.open)
-                    if (!item.isDoomed)
+                  GroupedCard(children: [
+                    for (final item in openItems)
                       if (item.isCritical)
                         _RiskCard(key: ValueKey(item.challenge.id), item: item)
                       else
                         _AgendaCard(
                             key: ValueKey(item.challenge.id), item: item),
+                  ]),
 
                 const PushPermissionCard(),
 
                 // ── Done ──────────────────────────────────────
                 if (agenda.done.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  _SectionTitle('DONE FOR TODAY', color: AppColors.successText),
-                  const SizedBox(height: 12),
-                  for (final item in agenda.done) _DoneRow(item: item),
+                  SectionHeader('Done today',
+                      trailing: '${agenda.done.length}'),
+                  GroupedCard(children: [
+                    for (final item in agenda.done) _DoneRow(item: item),
+                  ]),
                 ],
 
                 if (agenda.doomed.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  _SectionTitle('FINISHED', color: AppColors.textSecondary),
-                  const SizedBox(height: 8),
-                  for (final item in agenda.doomed) _DoomedCard(item: item),
+                  const SectionHeader('Lost'),
+                  GroupedCard(children: [
+                    for (final item in agenda.doomed) _DoomedCard(item: item),
+                  ]),
                 ],
-
-                const SizedBox(height: 20),
-                _ActivitySection(key: ValueKey(profile?.id)),
-                const SizedBox(height: 12),
-                const WeeklyRecapCard(compact: true),
 
                 // ── Upcoming ──────────────────────────────────
                 if (agenda.upcoming.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  _SectionTitle('UPCOMING', color: AppColors.textSecondary),
-                  const SizedBox(height: 12),
-                  for (final challenge in agenda.upcoming)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        children: [
-                          Icon(Icons.schedule,
-                              size: 14, color: AppColors.textSecondary),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              challenge.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ),
-                          Text(
-                            challenge.timeLeftLabel,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                        ],
+                  const SectionHeader('Coming up'),
+                  GroupedCard(children: [
+                    for (final challenge in agenda.upcoming)
+                      AppListRow(
+                        leading: QuestIconBox(QuestSymbol.of(challenge),
+                            size: 32, muted: true),
+                        title: challenge.title,
+                        value: challenge.timeLeftLabel,
+                        onTap: () => context.push(
+                            '${AppRoutes.challenges}/${challenge.id}'),
                       ),
-                    ),
+                  ]),
                 ],
               ],
             );
@@ -284,6 +258,23 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// "1 of 4 quests done", the line under the streak.
+String? _todayTally(HomeAgenda agenda, int pendingCount) {
+  final avoiding = [...agenda.open, ...agenda.done]
+      .where((i) => i.challenge.isAvoid)
+      .length;
+  final total = agenda.totalRunning - avoiding;
+  if (pendingCount > 0) return '$pendingCount saved, waiting to sync';
+  if (total <= 0) {
+    return agenda.totalRunning > 0 ? 'Nothing to tick off today' : null;
+  }
+  final done = (agenda.done.where((i) => !i.challenge.isAvoid).length -
+          pendingCount)
+      .clamp(0, total);
+  if (done == total) return 'All $total done today';
+  return '$done of $total ${total == 1 ? 'quest' : 'quests'} done';
 }
 
 String _comebackMessage(Challenge quest) {
@@ -299,132 +290,6 @@ String _comebackMessage(Challenge quest) {
   return quest.isAvoid
       ? 'Comeback goal: finish the next planned period within your allowance · $when'
       : 'Comeback goal: complete the next planned unit · $when';
-}
-
-/// Events stay discoverable without pushing today's tasks below the fold.
-class _ActivitySection extends ConsumerWidget {
-  const _ActivitySection({super.key, this.initiallyExpanded = false});
-  final bool initiallyExpanded;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // This const child must rebuild its panel when the palette changes,
-    // even when its inbox data stays identical.
-    ref.watch(themeProvider);
-    final invites = ref.watch(myInvitesProvider);
-    final requests = ref.watch(friendRequestsProvider);
-    final duels = ref.watch(incomingDuelsProvider);
-    final nudges = ref.watch(unseenNudgesProvider);
-    final roasts = ref.watch(targetedRoastsProvider);
-    final robbed = ref.watch(robbedNoticesProvider);
-    final blackouts = ref.watch(unseenBlackoutsProvider);
-    final backs = ref.watch(pokeBacksProvider);
-    final events = ref.watch(settlementEventsProvider);
-    final count = ref.watch(activitySummaryProvider).count;
-    final states = [
-      invites,
-      requests,
-      duels,
-      nudges,
-      roasts,
-      robbed,
-      blackouts,
-      backs,
-      events
-    ];
-    final summary = states.any((s) => s.hasError)
-        ? 'Some updates could not load · pull to retry'
-        : states.any((s) => s.isLoading && !s.hasValue)
-            ? 'Checking for updates…'
-            : count > 0
-                ? '$count to review · invites, friends and quest events'
-                : 'All caught up · ${events.valueOrNull?.length ?? 0} recent events';
-    final hasUnread = count > 0;
-    final activityAccent = hasUnread ? AppColors.danger : AppColors.neonPurple;
-    return Container(
-      decoration: AppColors.panelDecoration(
-        accent: activityAccent,
-        fill: hasUnread ? AppColors.danger.withValues(alpha: 0.06) : null,
-        isDanger: hasUnread,
-        glow: hasUnread,
-      ),
-      child: ExpansionTile(
-        initiallyExpanded: initiallyExpanded,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        leading: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(
-              hasUnread ? Icons.notifications_active : Icons.notifications_none,
-              color: hasUnread ? AppColors.danger : AppColors.accentText,
-            ),
-            if (hasUnread)
-              Positioned(
-                right: -18,
-                top: -13,
-                child: _ActivityBadge(count: count),
-              ),
-          ],
-        ),
-        title: const Text('ACTIVITY'),
-        subtitle: Text(summary),
-        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        children: [
-          const _InboxSection(),
-          const RobbedAlertSection(),
-          const BlackoutAlertSection(),
-          const _RoastAlertSection(),
-          const _PokeBackBanner(),
-          const _EventsSection(),
-          if (count == 0 && (events.valueOrNull?.isEmpty ?? true))
-            const Padding(
-                padding: EdgeInsets.all(12),
-                child: Text('Nothing waiting. Your next move is on Today.')),
-        ],
-      ),
-    );
-  }
-}
-
-/// A compact, high-contrast count that stays visible while the inbox is
-/// collapsed. The label is announced as one useful piece of information by
-/// screen readers instead of exposing the decorative number separately.
-class _ActivityBadge extends StatelessWidget {
-  const _ActivityBadge({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final displayCount = count > 99 ? '99+' : '$count';
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: '$count new activities',
-      child: ExcludeSemantics(
-        child: Container(
-          key: const ValueKey('activity-unread-badge'),
-          constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: AppColors.danger,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: AppColors.outline, width: 1.5),
-          ),
-          child: Text(
-            displayCount,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: readableOn(AppColors.danger),
-                  fontWeight: FontWeight.w900,
-                  height: 1,
-                ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// "You got roasted" alert — always visible on Home while a roast is
@@ -459,15 +324,16 @@ class _RoastAlertSection extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    const Text('🔥', style: TextStyle(fontSize: 26)),
-                    const SizedBox(width: 12),
+                    Icon(Icons.local_fire_department_outlined,
+                        size: 26, color: AppColors.neonPurple),
+                    const SizedBox(width: AppSpace.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'ROAST INCOMING!',
-                            style: textTheme.headlineSmall
+                            'Roast incoming',
+                            style: textTheme.titleMedium
                                 ?.copyWith(color: AppColors.neonPurple),
                           ),
                           const SizedBox(height: 4),
@@ -495,25 +361,12 @@ class _RoastAlertSection extends ConsumerWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text, {required this.color});
+  const _SectionTitle(this.text);
 
   final String text;
-  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    if (AppColors.activeType == AppThemeType.editorial) {
-      return Text(text,
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(fontWeight: FontWeight.w800));
-    }
-    return Text(
-      text,
-      style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: color),
-    );
-  }
+  Widget build(BuildContext context) => SectionHeader(text, top: AppSpace.sm);
 }
 
 /// Progress ring + greeting.
@@ -637,8 +490,7 @@ class _TodayHeader extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: AppColors.panelDecoration(
-          accent: accent, glow: true, fill: accent.withValues(alpha: .1)),
+      decoration: AppColors.panelDecoration(accent: accent),
       child: Row(
         children: [
           SizedBox(
@@ -665,7 +517,7 @@ class _TodayHeader extends StatelessWidget {
                 ExcludeSemantics(
                     child: Text(
                         ringTotal == 0 && avoiding > 0
-                            ? '🛡️'
+                            ? '–'
                             : '$confirmed/$ringTotal',
                         style: textTheme.labelSmall
                             ?.copyWith(fontWeight: FontWeight.w700))),
@@ -726,17 +578,34 @@ class _TodayHeader extends StatelessWidget {
 
 /// A direct route to the same inbox actions used on Home, without scrolling
 /// through every quest. All actions keep their existing providers and handlers.
-class ActivityScreen extends StatelessWidget {
+class ActivityScreen extends ConsumerWidget {
   const ActivityScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ACTIVITY')),
-        body: ListView(
-          padding: const EdgeInsets.all(20),
-          children: const [_ActivitySection(initiallyExpanded: true)],
-        ),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(themeProvider);
+    final count = ref.watch(activitySummaryProvider).count;
+    final events = ref.watch(settlementEventsProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Activity')),
+      body: ListView(
+        padding: AppSpace.page,
+        children: [
+          const _InboxSection(),
+          const RobbedAlertSection(),
+          const BlackoutAlertSection(),
+          const _RoastAlertSection(),
+          const _PokeBackBanner(),
+          const _EventsSection(),
+          if (count == 0 && (events.valueOrNull?.isEmpty ?? true))
+            const AppStatePanel(
+                title: 'All caught up',
+                message: 'Nothing waiting. Your next move is on Today.',
+                icon: Icons.notifications_none),
+        ],
+      ),
+    );
+  }
 }
 
 /// Pending invites + fresh pokes. Without push notifications this is
@@ -767,8 +636,7 @@ class _InboxSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionTitle('INBOX', color: AppColors.neonYellow),
-        const SizedBox(height: 12),
+        _SectionTitle('Waiting for you'),
         // Invitations and accepted free games stay reachable from Home.
         for (final duel in duels)
           _InboxRow(
@@ -824,7 +692,7 @@ class _PokeInboxCard extends ConsumerStatefulWidget {
 }
 
 class _PokeInboxCardState extends ConsumerState<_PokeInboxCard> {
-  static const _reactions = ['💪', '🔥', '👍', '😤', '🙏'];
+  static const _reactions = PokeReactions.codes;
   bool _busy = false;
 
   Future<void> _dismiss() async {
@@ -907,11 +775,13 @@ class _PokeInboxCardState extends ConsumerState<_PokeInboxCard> {
               for (final emoji in _reactions)
                 Semantics(
                   button: true,
-                  label: 'React with $emoji',
-                  child: _ReactionButton(
-                    emoji: emoji,
-                    enabled: !_busy,
-                    onTap: () => _react(emoji),
+                  label: 'React: ${PokeReactions.of(emoji).$2}',
+                  child: ExcludeSemantics(
+                    child: _ReactionButton(
+                      emoji: emoji,
+                      enabled: !_busy,
+                      onTap: () => _react(emoji),
+                    ),
                   ),
                 ),
             ],
@@ -935,18 +805,21 @@ class _ReactionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final (icon, label) = PokeReactions.of(emoji);
     return Pressable(
       onTap: enabled ? onTap : null,
       child: Container(
-        width: 48,
-        height: 48,
-        alignment: Alignment.center,
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
         decoration: BoxDecoration(
           color: AppColors.surfaceLight,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.neonPink.withValues(alpha: 0.25)),
+          borderRadius: BorderRadius.circular(AppShapes.radius),
         ),
-        child: Text(emoji, style: const TextStyle(fontSize: 20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 16, color: AppColors.textPrimary),
+          const SizedBox(width: AppSpace.xs),
+          Text(label, style: Theme.of(context).textTheme.labelMedium),
+        ]),
       ),
     );
   }
@@ -985,7 +858,8 @@ class _PokeBackBanner extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(backs.first.reaction, style: const TextStyle(fontSize: 22)),
+              Icon(PokeReactions.of(backs.first.reaction).$1,
+                  size: 22, color: AppColors.textPrimary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -1026,42 +900,16 @@ class _InboxRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: AppColors.panelDecoration(accent: color),
-          child: Row(
-            children: [
-              ThemeIcon(icon: icon, matrixChar: '[I]', color: color, size: 18),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(text,
-                        style: textTheme.bodyMedium
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    Text(
-                      detail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall
-                          ?.copyWith(color: AppColors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right,
-                  size: 18, color: AppColors.textSecondary),
-            ],
-          ),
-        ),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: AppListRow(
+        leading: Icon(icon, color: color, size: 22),
+        title: text,
+        subtitle: detail,
+        chevron: true,
       ),
     );
   }
@@ -1105,7 +953,7 @@ class _EventsSection extends ConsumerWidget {
                   Navigator.of(sheetContext).pop();
                   context.push('${AppRoutes.challenges}/${event.challengeId}');
                 },
-                child: const Text('OPEN QUEST'))
+                child: const Text('Open quest'))
           else
             const Text('This quest is no longer available to you.',
                 textAlign: TextAlign.center),
@@ -1165,39 +1013,39 @@ class _EventsSection extends ConsumerWidget {
       'versus_won' => (
           Icons.sports_kabaddi,
           AppColors.neonGreen,
-          '🏆 Your team won: +${event.amount} tribute · '
+          'Your team won: +${event.amount} tribute · '
               '${event.questTitle}',
         ),
       'versus_lost' => (
           Icons.sports_kabaddi,
           AppColors.danger,
-          '🏳 Your team lost: ${event.amount} tribute · '
+          'Your team lost: ${event.amount} tribute · '
               '${event.questTitle}',
         ),
       'milestone' => (
           Icons.local_fire_department,
           AppColors.neonYellow,
-          '🔥 ${event.amount}-day streak · ${event.questTitle}',
+          '${event.amount}-day streak · ${event.questTitle}',
         ),
       'strike_repaired' => (
           Icons.build,
           AppColors.neonGreen,
-          '🔧 Strike repaired · ${event.questTitle}',
+          'Strike repaired · ${event.questTitle}',
         ),
       'eliminated' => (
           Icons.dangerous,
           AppColors.danger,
-          '💀 Eliminated · ${event.questTitle}',
+          'Eliminated · ${event.questTitle}',
         ),
       'lms_finished' => (
           Icons.flag,
           AppColors.textSecondary,
-          '🏁 Last Man Standing over · ${event.questTitle}',
+          'Last Man Standing over · ${event.questTitle}',
         ),
       'heist_robbed' => (
           Icons.money_off,
           AppColors.danger,
-          '💸 Robbed: ${event.amount} aura · ${event.questTitle}',
+          'Robbed: ${event.amount} aura · ${event.questTitle}',
         ),
       'heist_blocked' => (
           Icons.shield,
@@ -1212,17 +1060,17 @@ class _EventsSection extends ConsumerWidget {
       'heist_hit' => (
           Icons.savings,
           AppColors.neonGreen,
-          '💰 Heist paid off: +${event.amount} · ${event.questTitle}',
+          'Heist paid off: +${event.amount} · ${event.questTitle}',
         ),
       'avoided' => (
           Icons.shield_moon,
           AppColors.neonGreen,
-          '🚫 Stayed clean: +${event.amount} · ${event.questTitle}',
+          'Stayed clean: +${event.amount} · ${event.questTitle}',
         ),
       'slip_over' => (
           Icons.block,
           AppColors.danger,
-          '🚫 Slipped past the limit · ${event.questTitle}',
+          'Slipped past the limit · ${event.questTitle}',
         ),
       _ => (Icons.info_outline, AppColors.textSecondary, event.questTitle),
     };
@@ -1233,56 +1081,24 @@ class _EventsSection extends ConsumerWidget {
     final events = ref.watch(settlementEventsProvider).valueOrNull ?? const [];
     if (events.isEmpty) return const SizedBox.shrink();
 
-    final textTheme = Theme.of(context).textTheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionTitle('LATEST', color: AppColors.neonPurple),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: AppColors.panelDecoration(accent: AppColors.neonPurple),
-          child: Column(
-            children: [
-              for (final event in events.take(5))
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Builder(builder: (context) {
-                    final (icon, color, text) = _describe(event);
-                    return InkWell(
-                      onTap: () => _openEvent(context, event),
-                      child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              ThemeIcon(
-                                  icon: icon,
-                                  matrixChar: '[A]',
-                                  color: color,
-                                  size: 15),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  text,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.bodySmall
-                                      ?.copyWith(color: AppColors.textPrimary),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Icon(Icons.chevron_right,
-                                  size: 18, color: AppColors.textSecondary),
-                            ],
-                          )),
-                    );
-                  }),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
+        _SectionTitle('Latest'),
+        GroupedCard(children: [
+          for (final event in events.take(5))
+            Builder(builder: (context) {
+              final (icon, color, text) = _describe(event);
+              return AppListRow(
+                leading: Icon(icon, color: color, size: 20),
+                title: text,
+                chevron: true,
+                onTap: () => _openEvent(context, event),
+              );
+            }),
+        ]),
+        const SizedBox(height: AppSpace.xl),
       ],
     );
   }
@@ -1290,10 +1106,9 @@ class _EventsSection extends ConsumerWidget {
 
 /// Shared check-in button used by the agenda + risk cards.
 class _CheckInButton extends ConsumerStatefulWidget {
-  const _CheckInButton({required this.item, required this.color});
+  const _CheckInButton({required this.item});
 
   final AgendaItem item;
-  final Color color;
 
   @override
   ConsumerState<_CheckInButton> createState() => _CheckInButtonState();
@@ -1302,7 +1117,6 @@ class _CheckInButton extends ConsumerStatefulWidget {
 class _CheckInButtonState extends ConsumerState<_CheckInButton> {
   bool _submitting = false;
   AgendaItem get item => widget.item;
-  Color get color => widget.color;
 
   Future<void> _checkIn(BuildContext context, WidgetRef ref) async {
     if (_submitting ||
@@ -1381,14 +1195,8 @@ class _CheckInButtonState extends ConsumerState<_CheckInButton> {
     if (running != null && running.isRunning) {
       return OutlinedButton.icon(
         onPressed: null,
-        style: OutlinedButton.styleFrom(
-          disabledForegroundColor: AppColors.neonPurple,
-          side: BorderSide(color: AppColors.neonPurple.withValues(alpha: 0.6)),
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-        ),
-        icon: const Icon(Icons.block, size: 15),
+        style: rowActionStyle(quiet: true, color: AppColors.neonPurple),
+        icon: const Icon(Icons.lock_clock, size: 16),
         label: Text(running.remainingLabel),
       );
     }
@@ -1396,10 +1204,7 @@ class _CheckInButtonState extends ConsumerState<_CheckInButton> {
     // A clock quest's only action is its stopwatch, and the button
     // shows the running time so the clock is visible from Home.
     if (item.challenge.isClock) {
-      return ClockQuickButton(
-          challenge: item.challenge,
-          expand: AppColors.activeType == AppThemeType.editorial &&
-              item.challenge.isProgress);
+      return ClockQuickButton(challenge: item.challenge);
     }
 
     // Progress quests are never ticked off — they collect amounts.
@@ -1422,21 +1227,9 @@ class _CheckInButtonState extends ConsumerState<_CheckInButton> {
                   showAddProgressSheet(context, ref, item.challenge);
                 }
               },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.activeType == AppThemeType.editorial
-              ? AppColors.neonPink
-              : AppColors.neonPurple,
-          foregroundColor: AppColors.activeType == AppThemeType.editorial
-              ? AppColors.onAccent
-              : AppColors.background,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-        ),
-        icon: const Icon(Icons.add, size: 16),
-        label: Text(AppColors.activeType == AppThemeType.editorial
-            ? 'Add progress'
-            : 'ADD'),
+        style: rowActionStyle(),
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('Add'),
       );
     }
 
@@ -1454,23 +1247,17 @@ class _CheckInButtonState extends ConsumerState<_CheckInButton> {
     final isLoading = _submitting ||
         ref.watch(checkInControllerProvider(item.challenge.id)).isLoading;
 
-    return ElevatedButton(
+    final style = rowActionStyle();
+    return ElevatedButton.icon(
       onPressed: isLoading ? null : () => _checkIn(context, ref),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color,
-        foregroundColor: AppColors.background,
-        minimumSize: const Size(0, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-      ),
-      child: isLoading
-          ? SizedBox(
+      style: style,
+      icon: isLoading
+          ? const SizedBox(
               width: 16,
               height: 16,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2, color: AppColors.background),
-            )
-          : Text(item.canLogBonus ? 'BONUS' : 'CHECK-IN'),
+              child: CircularProgressIndicator(strokeWidth: 2))
+          : Icon(item.canLogBonus ? Icons.add : Icons.check, size: 18),
+      label: Text(item.canLogBonus ? 'Bonus' : 'Check in'),
     );
   }
 }
@@ -1575,188 +1362,145 @@ class _EditorialAvoidMark extends StatelessWidget {
   }
 }
 
-/// A quest that still needs a check-in in the current period.
+/// A quest that still needs a check-in in the current period: one row
+/// with its symbol, title, one line of facts and its action.
 class _AgendaCard extends ConsumerWidget {
-  const _AgendaCard({super.key, required this.item});
+  const _AgendaCard({super.key, required this.item, this.critical = false});
 
   final AgendaItem item;
+
+  /// One more miss loses the quest: the facts line says so in red.
+  final bool critical;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
+    final mq = MediaQuery.of(context);
+    final stackAction =
+        mq.textScaler.scale(1) > 1.3 && mq.size.width < 480;
+    final challenge = item.challenge;
     final roasts = ref.watch(targetedRoastsProvider).valueOrNull ?? [];
     final pendingRoast =
-        roasts.where((r) => r.challengeId == item.challenge.id).firstOrNull;
+        roasts.where((r) => r.challengeId == challenge.id).firstOrNull;
 
-    final editorial = AppColors.activeType == AppThemeType.editorial;
-    final featured = editorial && item.challenge.isProgress;
-    final avoidGoal = item.challenge.isAvoid;
-    final avoidStatusColor = item.challenge.slipLimitBroken
-        ? AppColors.danger
-        : item.challenge.slipNearLimit
-            ? AppColors.warningText
-            : AppColors.successText;
-    final avoidStatusIcon = item.challenge.slipLimitBroken
-        ? Icons.gpp_bad_outlined
-        : item.previousAvoidPeriodProtected
-            ? Icons.verified_user_outlined
-            : Icons.shield_outlined;
-    final avoidStatusText = item.challenge.slipLimitBroken
-        ? 'Limit exceeded · the next period is a fresh start'
-        : item.previousAvoidPeriodProtected
-            ? 'Last period protected · this period is in progress'
-            : 'No check-in needed · this goal is in progress';
+    final (String facts, Color factsColor) = critical
+        ? (
+            item.deadlineToday
+                ? 'Last chance: miss today and it is lost'
+                : 'Last chance: ${item.demandLabel}',
+            AppColors.danger
+          )
+        : challenge.isAvoid
+            ? (_avoidFacts(item), _avoidColor(challenge))
+            : challenge.isProgress
+                ? (challenge.checkinPeriod == CheckinPeriod.daily
+                    ? 'Today'
+                    : item.demandLabel, AppColors.textSecondary)
+                : (_checkFacts(item), AppColors.textSecondary);
+
     Future<void> openQuest() async {
       if (pendingRoast != null) {
         await showTargetedRoastLockDialog(context, ref, pendingRoast);
       }
       if (context.mounted) {
-        context.push('${AppRoutes.challenges}/${item.challenge.id}');
+        context.push('${AppRoutes.challenges}/${challenge.id}');
       }
     }
 
-    // The whole card opens the quest; its buttons keep their own taps.
     return InkWell(
       onTap: openQuest,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: EdgeInsets.all(featured ? 16 : 14),
-        decoration: editorial && !featured && pendingRoast == null
-            ? BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.outline)))
-            : AppColors.panelDecoration(
-                accent: pendingRoast != null
-                    ? AppColors.neonPurple
-                    : AppColors.neonCyan,
-                glow: pendingRoast != null,
-              ),
+      child: Padding(
+        padding: AppSpace.row,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (pendingRoast != null)
-              GestureDetector(
+            if (pendingRoast != null) ...[
+              InkWell(
                 onTap: () =>
                     showTargetedRoastLockDialog(context, ref, pendingRoast),
+                borderRadius: BorderRadius.circular(AppShapes.radius),
                 child: Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.md, vertical: AppSpace.sm),
                   decoration: BoxDecoration(
-                    color: AppColors.neonPurple.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.neonPurple, width: 1.5),
+                    color: AppColors.neonPurple.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppShapes.radius),
                   ),
-                  child: Row(
+                  child: Row(children: [
+                    Icon(Icons.lock_clock,
+                        color: AppColors.neonPurple, size: 18),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: Text(
+                        'Roast from @${pendingRoast.senderUsername} · '
+                        'tap to face it (${pendingRoast.durationSeconds}s)',
+                        style: textTheme.labelMedium
+                            ?.copyWith(color: AppColors.neonPurple),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: AppSpace.sm),
+            ],
+            Row(
+              children: [
+                QuestIconBox(critical
+                    ? Icons.warning_amber_rounded
+                    : QuestSymbol.of(challenge)),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('🔥', style: TextStyle(fontSize: 16)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'TARGETED ROAST RECEIVED!',
-                              style: TextStyle(
-                                color: AppColors.neonPurple,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 12,
-                              ),
-                            ),
-                            Text(
-                              'From @${pendingRoast.senderUsername} — tap to unlock screen (${pendingRoast.durationSeconds}s lock)',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                      Semantics(
+                        button: true,
+                        hint: 'Opens the quest',
+                        child: Text(
+                          challenge.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleMedium,
                         ),
                       ),
-                      Icon(Icons.lock_clock,
-                          color: AppColors.neonPurple, size: 20),
+                      const SizedBox(height: 2),
+                      Text(facts,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              textTheme.bodySmall?.copyWith(color: factsColor)),
                     ],
                   ),
                 ),
-              ),
-            Row(
-              children: [
-                ExcludeSemantics(
-                    child: Text(QuestSymbol.of(item.challenge),
-                        style: TextStyle(fontSize: featured ? 26 : 20))),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    hint: 'Opens the quest',
-                    child: Text(
-                      item.challenge.title,
-                      maxLines: editorial ? 3 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: featured
-                          ? textTheme.headlineMedium
-                          : textTheme.bodyLarge
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                if (!featured)
-                  _CheckInButton(
-                      item: item,
-                      color: editorial
-                          ? AppColors.textPrimary
-                          : AppColors.neonGreen),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 12,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(avoidGoal ? 'Avoid · in progress' : item.demandLabel,
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: AppColors.accentText)),
-                Text(
-                    editorial
-                        ? '+${item.challenge.auraGain} Aura'
-                        : '+${item.challenge.auraGain} ⚡',
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: AppColors.successText)),
-              ],
-            ),
-            if (avoidGoal) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(avoidStatusIcon, size: 17, color: avoidStatusColor),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      avoidStatusText,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: avoidStatusColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+                if (!stackAction) ...[
+                  const SizedBox(width: AppSpace.md),
+                  _CheckInButton(item: item),
                 ],
-              ),
-              const SizedBox(height: 5),
-              SlipMeter(challenge: item.challenge, compact: true),
-            ],
-            if (item.challenge.isProgress) ...[
-              const SizedBox(height: 8),
-              QuestProgressBar(challenge: item.challenge, compact: true),
-              if (featured) ...[
-                const SizedBox(height: 16),
-                SizedBox(
-                    width: double.infinity,
-                    child:
-                        _CheckInButton(item: item, color: AppColors.neonPink)),
               ],
-              QuickProgressActions(challenge: item.challenge),
+            ),
+            // Large text on a narrow phone: the button goes below the
+            // title instead of squeezing it.
+            if (stackAction)
+              Padding(
+                padding: const EdgeInsets.only(
+                    left: 40 + AppSpace.md, top: AppSpace.sm),
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _CheckInButton(item: item)),
+              ),
+            if (challenge.isProgress) ...[
+              const SizedBox(height: AppSpace.sm),
+              Padding(
+                padding: const EdgeInsets.only(left: 40 + AppSpace.md),
+                child: QuestProgressBar(challenge: challenge, compact: true),
+              ),
+              // One-tap amounts, so a set of reps is logged without a sheet.
+              if (!challenge.isClock)
+                Padding(
+                  padding: const EdgeInsets.only(left: 40 + AppSpace.md),
+                  child: QuickProgressActions(challenge: challenge),
+                ),
             ],
           ],
         ),
@@ -1765,133 +1509,40 @@ class _AgendaCard extends ConsumerWidget {
   }
 }
 
-/// A quest that dies on the next miss — loud on purpose.
-class _RiskCard extends ConsumerWidget {
+String _checkFacts(AgendaItem item) {
+  final c = item.challenge;
+  final parts = <String>[
+    if (c.checkinPeriod != CheckinPeriod.daily) item.demandLabel else 'Daily',
+  ];
+  return parts.join(' · ');
+}
+
+String _avoidFacts(AgendaItem item) {
+  final c = item.challenge;
+  if (c.slipLimitBroken) return 'Limit passed · next period starts fresh';
+  final slips = c.dailyAllowance == 0
+      ? '${c.slipsInPeriod} slips'
+      : '${c.slipsInPeriod}/${c.dailyAllowance} slips';
+  return item.previousAvoidPeriodProtected
+      ? 'Safe so far · $slips'
+      : 'In progress · $slips';
+}
+
+Color _avoidColor(Challenge c) => c.slipLimitBroken
+    ? AppColors.danger
+    : c.slipNearLimit
+        ? AppColors.warningText
+        : AppColors.textSecondary;
+
+/// A quest that dies on the next miss — the same row, with the risk in red.
+class _RiskCard extends StatelessWidget {
   const _RiskCard({super.key, required this.item});
 
   final AgendaItem item;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
-    final strikes = item.challenge.maxStrikes;
-    final roasts = ref.watch(targetedRoastsProvider).valueOrNull ?? [];
-    final pendingRoast =
-        roasts.where((r) => r.challengeId == item.challenge.id).firstOrNull;
-
-    Future<void> openQuest() async {
-      if (pendingRoast != null) {
-        await showTargetedRoastLockDialog(context, ref, pendingRoast);
-      }
-      if (context.mounted) {
-        context.push('${AppRoutes.challenges}/${item.challenge.id}');
-      }
-    }
-
-    // The whole card opens the quest; its buttons keep their own taps.
-    return InkWell(
-      onTap: openQuest,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: AppColors.panelDecoration(
-            accent:
-                pendingRoast != null ? AppColors.neonPurple : AppColors.danger,
-            isDanger: pendingRoast == null,
-            glow: true),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (pendingRoast != null)
-              GestureDetector(
-                onTap: () =>
-                    showTargetedRoastLockDialog(context, ref, pendingRoast),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.neonPurple.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.neonPurple, width: 1.5),
-                  ),
-                  child: Row(
-                    children: [
-                      const Text('🔥', style: TextStyle(fontSize: 16)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'TARGETED ROAST RECEIVED!',
-                              style: TextStyle(
-                                color: AppColors.neonPurple,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 12,
-                              ),
-                            ),
-                            Text(
-                              'From @${pendingRoast.senderUsername} — tap to unlock screen (${pendingRoast.durationSeconds}s lock)',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.lock_clock,
-                          color: AppColors.neonPurple, size: 20),
-                    ],
-                  ),
-                ),
-              ),
-            Row(
-              children: [
-                ThemeIcon(
-                  icon: Icons.warning_amber_rounded,
-                  matrixChar: '[!]',
-                  size: 18,
-                  color: AppColors.danger,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    hint: 'Opens the quest',
-                    child: Text(
-                      item.challenge.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodyLarge
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-                _CheckInButton(item: item, color: AppColors.danger),
-              ],
-            ),
-            if (item.challenge.isProgress) ...[
-              const SizedBox(height: 8),
-              QuestProgressBar(challenge: item.challenge, compact: true),
-              QuickProgressActions(challenge: item.challenge),
-            ],
-            const SizedBox(height: 10),
-            Text(
-              item.deadlineToday
-                  ? 'Miss today and the quest is lost '
-                      '($strikes strike${strikes == 1 ? '' : 's'} used up).'
-                  : 'Fail this period and the quest is lost — '
-                      '${item.demandLabel}.',
-              style: textTheme.bodySmall?.copyWith(color: AppColors.danger),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      _AgendaCard(item: item, critical: true);
 }
 
 /// A quest whose strike budget is spent: it's over, the server just
@@ -1903,57 +1554,15 @@ class _DoomedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final allowed = item.challenge.maxStrikes;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: AppColors.panelDecoration(accent: AppColors.textSecondary),
-      child: InkWell(
-        onTap: () =>
-            context.push('${AppRoutes.challenges}/${item.challenge.id}'),
-        child: Row(
-          children: [
-            ThemeIcon(
-              icon: Icons.heart_broken,
-              matrixChar: '[☠]',
-              size: 18,
-              color: AppColors.textSecondary,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.challenge.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Lost — ${item.strikesUsed} missed, '
-                    'only $allowed allowed. Time to let it go.',
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: AppColors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            ThemeIcon(
-              icon: Icons.chevron_right,
-              matrixChar: '>',
-              size: 18,
-              color: AppColors.textSecondary,
-            ),
-          ],
-        ),
-      ),
+    return AppListRow(
+      leading:
+          const QuestIconBox(Icons.heart_broken_outlined, size: 40, muted: true),
+      title: item.challenge.title,
+      titleColor: AppColors.textSecondary,
+      subtitle: 'Lost · ${item.strikesUsed} missed, '
+          'only ${item.challenge.maxStrikes} allowed',
+      chevron: true,
+      onTap: () => context.push('${AppRoutes.challenges}/${item.challenge.id}'),
     );
   }
 }
@@ -1969,67 +1578,37 @@ class _DoneRow extends ConsumerWidget {
     final isPending = ref.watch(pendingCheckInsProvider).any((p) =>
         p.challengeId == item.challenge.id &&
         DateUtils.isSameDay(p.date, DateTime.now().toUtc()));
+    final detail = isPending
+        ? 'Waiting to sync'
+        : item.challenge.checkinPeriod != CheckinPeriod.daily
+            ? '${item.doneInPeriod.clamp(0, item.target)}/${item.target}'
+                '${item.bonusCount > 0 ? ' · +${item.bonusCount} Bonus' : ''}'
+            : null;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          ThemeIcon(
-            icon: isPending ? Icons.hourglass_top : Icons.check_circle,
-            matrixChar: isPending ? '[~]' : '[X]',
-            size: 14,
-            color: isPending ? AppColors.neonYellow : AppColors.neonGreen,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.challenge.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(color: AppColors.textSecondary)),
-              if (!isPending &&
-                  item.challenge.checkinPeriod != CheckinPeriod.daily)
-                Text(
-                    '${item.doneInPeriod.clamp(0, item.target)}/${item.target}'
-                    '${item.bonusCount > 0 ? ' · +${item.bonusCount} Bonus' : ''}',
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: AppColors.successText)),
-            ]),
-          ),
-          if (isPending)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.neonYellow.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                    color: AppColors.neonYellow.withValues(alpha: 0.5),
-                    width: 1),
-              ),
-              child: Text(
-                'Waiting to sync',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.warningText,
-                ),
-              ),
-            ),
-          if (!isPending && item.challenge.isClock) ...[
-            const SizedBox(width: 8),
-            ClockQuickButton(challenge: item.challenge),
-          ] else if (!isPending && item.canLogBonus) ...[
-            const SizedBox(width: 8),
-            _CheckInButton(item: item, color: AppColors.neonPurple),
-          ],
-        ],
+    return AppListRow(
+      leading: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: isPending
+              ? AppColors.surfaceLight
+              : AppColors.successText.withValues(alpha: .14),
+        ),
+        child: Icon(isPending ? Icons.cloud_upload_outlined : Icons.check,
+            size: 20,
+            color: isPending ? AppColors.warningText : AppColors.successText),
       ),
+      title: item.challenge.title,
+      titleColor: AppColors.textSecondary,
+      subtitle: detail,
+      onTap: () => context.push('${AppRoutes.challenges}/${item.challenge.id}'),
+      trailing: !isPending && item.challenge.isClock
+          ? ClockQuickButton(challenge: item.challenge)
+          : !isPending && item.canLogBonus
+              ? _CheckInButton(item: item)
+              : null,
     );
   }
 }
@@ -2069,7 +1648,7 @@ class _AllDoneCard extends StatelessWidget {
           title: 'Small habit. Big energy.',
           message:
               'Pick something you want to do more often. Make it your first quest.',
-          actionLabel: 'CREATE A QUEST',
+          actionLabel: 'Create a quest',
           onAction: () => CreateChallengeSheet.show(context));
     }
     final textTheme = Theme.of(context).textTheme;
@@ -2090,7 +1669,7 @@ class _AllDoneCard extends StatelessWidget {
                     : hasQuests
                         ? Icons.emoji_events
                         : Icons.add_circle_outline,
-            matrixChar: hasQuests ? '[★]' : '[+]',
+            matrixChar: hasQuests ? '[*]' : '[+]',
             size: 28,
             color: color,
           ),

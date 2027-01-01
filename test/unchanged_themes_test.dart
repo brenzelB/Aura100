@@ -56,7 +56,7 @@ void main() {
                   child: const Text('Morning movement · +100 Aura')),
               const SizedBox(height: 16),
               ElevatedButton(onPressed: () {}, child: const Text('CHECK IN')),
-              OutlinedButton(onPressed: () {}, child: const Text('PERKS')),
+              OutlinedButton(onPressed: () {}, child: const Text('Perks')),
               const TextField(
                   decoration: InputDecoration(labelText: 'Quest name')),
               const SizedBox(height: 16),

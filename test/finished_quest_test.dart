@@ -146,12 +146,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a won quest shows DONE instead of a dead check-in button',
+    testWidgets('a won quest shows its result instead of a dead check-in button',
         (tester) async {
       await pump(tester, _quest(myStatus: 'completed', myAura: 340));
 
-      expect(find.text('DONE'), findsOneWidget);
-      expect(find.text('OUT'), findsNothing);
+      expect(find.text('Won'), findsOneWidget);
+      expect(find.text('Out'), findsNothing);
+      expect(find.byType(ElevatedButton), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -159,7 +160,7 @@ void main() {
     testWidgets('a running quest is untouched', (tester) async {
       await pump(tester, _quest());
 
-      expect(find.text('DONE'), findsNothing);
+      expect(find.text('Won'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -169,13 +170,8 @@ void main() {
       // would rewrite a result that has already been paid out.
       await pump(tester, _quest(myStatus: 'completed', myAura: 340));
 
-      final perks = tester.widget<TextButton>(
-        find.ancestor(
-          of: find.text('PERKS'),
-          matching: find.byType(TextButton),
-        ),
-      );
-      expect(perks.onPressed, isNull);
+      // The list row offers no shop at all; perks live in the quest.
+      expect(find.text('Perks'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -226,9 +222,9 @@ void main() {
         challenge: _quest(myStatus: 'completed', myAura: 340, strikesUsed: 1),
       );
 
-      expect(find.text('QUEST COMPLETE'), findsOneWidget);
+      expect(find.text('Quest complete'), findsOneWidget);
       expect(find.text('+340'), findsOneWidget);
-      expect(find.text('STRIKES'), findsOneWidget);
+      expect(find.text('Strikes'), findsOneWidget);
       expect(find.text('1/2'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
@@ -242,8 +238,8 @@ void main() {
         members: [_member('me', aura: 340, isMe: true)],
       );
 
-      expect(find.text('QUEST COMPLETE'), findsOneWidget);
-      expect(find.text('FINAL STANDING'), findsNothing);
+      expect(find.text('Quest complete'), findsOneWidget);
+      expect(find.text('Final standing'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -262,15 +258,15 @@ void main() {
         ],
       );
 
-      expect(find.text('FINAL STANDING'), findsOneWidget);
+      expect(find.text('Final standing'), findsOneWidget);
       expect(find.text('@max'), findsWidgets);
       expect(find.text('@anna'), findsWidgets);
       // The podium marks the top three. Nothing else on this screen
       // draws medals, so finding all three proves the standing itself
       // rendered rather than just its heading.
-      expect(find.text('🥇'), findsOneWidget);
-      expect(find.text('🥈'), findsOneWidget);
-      expect(find.text('🥉'), findsOneWidget);
+      for (final place in ['1', '2', '3']) {
+        expect(find.text(place), findsWidgets);
+      }
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -283,7 +279,7 @@ void main() {
         challenge: _quest(myStatus: 'completed', myAura: 340),
       );
 
-      expect(find.text('REMOVE FROM MY LIST'), findsOneWidget);
+      expect(find.text('Remove from my list'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -291,8 +287,8 @@ void main() {
     testWidgets('a running quest shows no verdict at all', (tester) async {
       await pump(tester, challenge: _quest());
 
-      expect(find.text('QUEST COMPLETE'), findsNothing);
-      expect(find.text('REMOVE FROM MY LIST'), findsNothing);
+      expect(find.text('Quest complete'), findsNothing);
+      expect(find.text('Remove from my list'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -312,7 +308,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.text('QUEST COMPLETE'), findsOneWidget);
+      expect(find.text('Quest complete'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
     });

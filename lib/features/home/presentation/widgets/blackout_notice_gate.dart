@@ -47,7 +47,7 @@ class BlackoutAlertSection extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('🌑', style: TextStyle(fontSize: 24)),
+                  Icon(Icons.dark_mode_outlined, size: 24, color: AppColors.textPrimary),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -56,7 +56,7 @@ class BlackoutAlertSection extends ConsumerWidget {
                         Text(
                           notice.isRunning
                               ? "YOU'RE BLACKED OUT"
-                              : 'YOU WERE BLACKED OUT',
+                              : 'You were blacked out',
                           style: textTheme.headlineSmall?.copyWith(
                             color: AppColors.neonPurple,
                             fontSize: 15,

@@ -40,11 +40,11 @@ class _FeedbackSettingsSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('SOUND & FEEL',
+        Text('Sound & feel',
             style: Theme.of(context)
                 .textTheme
-                .headlineSmall
-                ?.copyWith(color: AppColors.accentText)),
+                .titleLarge
+                ?.copyWith(color: AppColors.textPrimary)),
         const SizedBox(height: 6),
         Text('Checked off. Well earned. Saved on this device.',
             style: Theme.of(context)
@@ -87,7 +87,7 @@ class _FeedbackSettingsSectionState
                     .play(FeedbackCue.checkIn)
                 : null,
             icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('TRY FEEDBACK'),
+            label: const Text('Try feedback'),
           ),
       ],
     );

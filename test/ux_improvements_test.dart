@@ -104,18 +104,18 @@ void main() {
     }
 
     await mount();
-    await tester.tap(find.text('NEXT'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Give your quest a name'), findsOneWidget);
     await tester.enterText(
         find.widgetWithText(TextFormField, 'Quest name'), 'Read at lunch');
-    await tester.tap(find.text('NEXT'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Step 2 of 3 · Your rhythm'), findsOneWidget);
     expect(find.text('BALANCE'), findsNothing);
-    await tester.tap(find.text('NEXT'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('CREATE QUEST'), findsOneWidget);
+    expect(find.text('Create quest'), findsOneWidget);
     await tester.ensureVisible(find.text('BALANCE'));
     expect(find.text('Classic'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -141,10 +141,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('AURA\nQUEST'), findsNothing);
     expect(
-        tester.getTopLeft(find.text('CONTINUE WITH GOOGLE')).dy,
+        tester.getTopLeft(find.text('Continue with Google')).dy,
         lessThan(
             tester.getTopLeft(find.widgetWithText(TextFormField, 'Email')).dy));
-    expect(tester.getBottomLeft(find.text('CONTINUE WITH GOOGLE')).dy,
+    expect(tester.getBottomLeft(find.text('Continue with Google')).dy,
         lessThan(780));
     expect(tester.takeException(), isNull);
   });

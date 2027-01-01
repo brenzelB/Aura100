@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../domain/badges.dart';
 
-/// Milestones on the profile: earned ones first, then the ones closest to
-/// being earned. Collapsed to one row's worth until the player asks.
+/// Milestones on the profile: one row with the latest earned badges and
+/// the next goal. "All" opens the full shelf in place.
 class BadgeShelf extends StatefulWidget {
   const BadgeShelf({super.key, required this.badges});
 
@@ -15,71 +17,50 @@ class BadgeShelf extends StatefulWidget {
 }
 
 class _BadgeShelfState extends State<BadgeShelf> {
-  static const _folded = 6;
+  static const _folded = 4;
   bool _all = false;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final earned = widget.badges.where((b) => b.earned).toList();
     final open = widget.badges.where((b) => !b.earned).toList()
       ..sort((a, b) => b.ratio.compareTo(a.ratio));
-    // Folded, the shelf always keeps room for the next few goals. Showing
-    // only what is already done would leave nothing to aim for.
+    // Folded, the row always keeps the next goal in view.
     final shown = _all
         ? [...earned, ...open]
         : [
-            ...earned.reversed.take(_folded - open.length.clamp(0, 3)),
-            ...open.take(3),
+            ...earned.reversed.take(_folded - (open.isEmpty ? 0 : 1)),
+            ...open.take(1),
           ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text('BADGES',
-                  style: textTheme.headlineSmall
-                      ?.copyWith(color: AppColors.warningText)),
-            ),
-            Text('${earned.length} of ${widget.badges.length}',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: AppColors.textSecondary)),
-          ],
+        SectionHeader(
+          'Badges',
+          trailing: '${earned.length} of ${widget.badges.length}',
+          actionLabel: widget.badges.length > _folded
+              ? (_all ? 'Less' : 'All')
+              : null,
+          onAction: () => setState(() => _all = !_all),
         ),
-        const SizedBox(height: 12),
-        LayoutBuilder(builder: (context, box) {
-          final scale = MediaQuery.textScalerOf(context).scale(1);
-          final columns = box.maxWidth < 300 || scale > 1.3
-              ? 2
-              : box.maxWidth > 700
-                  ? 6
-                  : 3;
-          const gap = 10.0;
-          final width = (box.maxWidth - gap * (columns - 1)) / columns;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final badge in shown)
-                // A floor, not a fixed height: larger type may need more.
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: width,
-                    maxWidth: width,
-                    minHeight: 126 * scale.clamp(1.0, 2.0),
-                  ),
-                  child: _BadgeTile(badge),
-                ),
-            ],
-          );
-        }),
-        if (widget.badges.length > _folded)
-          TextButton(
-            onPressed: () => setState(() => _all = !_all),
-            child: Text(_all ? 'SHOW LESS' : 'SHOW ALL BADGES'),
-          ),
+        AppCard(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.sm, vertical: AppSpace.lg),
+          child: LayoutBuilder(builder: (context, box) {
+            final columns = MediaQuery.textScalerOf(context).scale(1) > 1.3
+                ? 3
+                : 4;
+            final width = box.maxWidth / columns;
+            return Wrap(
+              runSpacing: AppSpace.lg,
+              children: [
+                for (final badge in shown)
+                  SizedBox(width: width, child: _BadgeTile(badge)),
+              ],
+            );
+          }),
+        ),
       ],
     );
   }
@@ -103,52 +84,37 @@ class _BadgeTile extends StatelessWidget {
         child: Tooltip(
           message: badge.hint,
           triggerMode: TooltipTriggerMode.tap,
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: AppColors.panelDecoration(
-                accent:
-                    earned ? AppColors.neonYellow : AppColors.textSecondary),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Opacity(
-                  opacity: earned ? 1 : 0.35,
-                  child:
-                      Text(badge.emoji, style: const TextStyle(fontSize: 26)),
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: earned
+                      ? AppColors.neonYellow.withValues(alpha: .28)
+                      : AppColors.surfaceLight,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  badge.title,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
+                child: Icon(badge.icon,
+                    size: 26,
                     color: earned
                         ? AppColors.textPrimary
-                        : AppColors.textSecondary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                    height: 1.2,
-                  ),
+                        : AppColors.textSecondary.withValues(alpha: .55)),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                earned ? badge.title : '${badge.value}/${badge.goal}',
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.labelSmall?.copyWith(
+                  color:
+                      earned ? AppColors.textPrimary : AppColors.textSecondary,
+                  height: 1.2,
                 ),
-                if (!earned) ...[
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: badge.ratio,
-                      minHeight: 4,
-                      color: AppColors.neonPurple,
-                      backgroundColor: AppColors.surfaceLight,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text('${badge.value}/${badge.goal}',
-                      style: textTheme.labelSmall
-                          ?.copyWith(color: AppColors.textSecondary)),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

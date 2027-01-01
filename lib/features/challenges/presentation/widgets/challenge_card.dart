@@ -4,18 +4,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/motion.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/ui_kit.dart';
 import '../../application/challenge_providers.dart';
 import '../../domain/challenge.dart';
 import '../../domain/quest_symbol.dart';
-import 'benefit_chip.dart';
-import 'challenge_shop_sheet.dart';
-import 'check_in_card.dart';
-import 'clock_controls.dart';
-import 'progress_widgets.dart';
-import 'slip_widgets.dart';
 
-/// A quest with readable stakes and a separate row of actions.
+/// One quest in the Quests overview: symbol, title, one line of facts
+/// and the quest's Aura. Actions live on Home and in the quest itself,
+/// so this list stays a calm overview.
 class ChallengeCard extends ConsumerWidget {
   const ChallengeCard({super.key, required this.challenge});
 
@@ -24,310 +21,66 @@ class ChallengeCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
-    final checkInState = ref.watch(checkInControllerProvider(challenge.id));
-    // A running lockout has to reach this card too — otherwise the
-    // button here still invites a tap the server will refuse.
-    final runningBlackout =
-        ref.watch(myBlackoutProvider(challenge.id)).valueOrNull;
-    final blackout = (runningBlackout != null && runningBlackout.isRunning)
-        ? runningBlackout
-        : null;
-    // Saved offline but not synced yet: done, as far as the player goes.
+    // A running lockout is worth knowing before opening the quest.
+    final running = ref.watch(myBlackoutProvider(challenge.id)).valueOrNull;
+    final blackout = running != null && running.isRunning ? running : null;
     final savedOffline = ref.watch(pendingCheckInsProvider).any((p) =>
         p.challengeId == challenge.id &&
         DateUtils.isSameDay(p.date, DateTime.now().toUtc()));
 
-    return Pressable(
-      // Tapping the card (outside its buttons) opens the detail view.
+    final status = _status(challenge, blackout?.remainingLabel, savedOffline);
+    final facts = <String>[
+      if (challenge.mode == QuestMode.coop) 'Co-op',
+      if (challenge.mode == QuestMode.versus)
+        challenge.myTeam == 'blue' ? 'Team blue' : 'Team red',
+      if (!challenge.isOver) _timeLeft(challenge),
+      if (challenge.memberCount > 1) '${challenge.memberCount} players',
+      if (challenge.checkinPeriod != CheckinPeriod.daily)
+        '${challenge.checkinsPerPeriod}× a '
+            '${challenge.checkinPeriod == CheckinPeriod.weekly ? 'week' : 'month'}',
+      if (challenge.strikesUsed > 0)
+        '${challenge.strikesUsed}/${challenge.maxStrikes} strikes',
+    ];
+
+    return InkWell(
       onTap: () => context.push('${AppRoutes.challenges}/${challenge.id}'),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.all(16),
-        decoration: AppColors.panelDecoration(accent: AppColors.neonYellow),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: AppSpace.row,
+        child: Row(
           children: [
-            Row(children: [
-              // ── Quest symbol ─────────────────────────────────
-              // Owning the "Title Badge" turns the quest icon golden —
-              // that's literally what the shop item promises.
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: AppColors.panelDecoration(
-                  accent: AppColors.neonYellow,
-                  fill: AppColors.surfaceLight,
-                  radius: 8.0,
-                  glow: challenge.ownedBenefits.contains('Title Badge'),
-                ),
-                child: ExcludeSemantics(
-                  child: Text(QuestSymbol.of(challenge),
-                      style: const TextStyle(fontSize: 24, height: 1.15)),
-                ),
-              ),
-              const SizedBox(width: 16),
-
-              Expanded(
-                child: Text(
-                  challenge.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+            QuestIconBox(QuestSymbol.of(challenge), muted: challenge.isOver),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    challenge.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium?.copyWith(
+                        color: challenge.isOver
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary),
                   ),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                // Party size first — social quests should pop.
-                _StatChip(
-                  icon: challenge.memberCount > 1 ? Icons.group : Icons.person,
-                  label: '${challenge.memberCount}',
-                  color: challenge.memberCount > 1
-                      ? AppColors.neonPink
-                      : AppColors.textSecondary,
-                ),
-                // Team quests wear their mode on the sleeve.
-                if (challenge.mode == QuestMode.coop)
-                  _StatChip(
-                    icon: Icons.handshake,
-                    label: 'CO-OP',
-                    color: AppColors.neonPurple,
+                  const SizedBox(height: 2),
+                  Text(
+                    facts.join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall
+                        ?.copyWith(color: AppColors.textSecondary),
                   ),
-                if (challenge.mode == QuestMode.versus)
-                  _StatChip(
-                    icon: Icons.sports_kabaddi,
-                    label:
-                        challenge.myTeam == 'blue' ? 'TEAM BLUE' : 'TEAM RED',
-                    color: challenge.myTeam == 'blue'
-                        ? AppColors.neonCyan
-                        : AppColors.danger,
-                  ),
-                _StatChip(
-                  icon: Icons.hourglass_bottom,
-                  label: challenge.timeLeftLabel,
-                  color: AppColors.neonCyan,
-                ),
-                // Gain and penalty live in the quest's STAKES section; the
-                // card keeps only what decides today's move.
-                _StatChip(
-                  icon: Icons.shield_outlined,
-                  label:
-                      '${challenge.strikesUsed}/${challenge.maxStrikes} strikes',
-                  // Turns red once the budget is fully burnt.
-                  color: challenge.strikesUsed >= challenge.maxStrikes
-                      ? AppColors.danger
-                      : AppColors.textSecondary,
-                ),
-                // Flexible schedules get their frequency shown;
-                // plain daily is the default and needs no chip.
-                if (challenge.checkinPeriod != CheckinPeriod.daily)
-                  _StatChip(
-                    icon: Icons.repeat,
-                    label: '${challenge.checkinsPerPeriod}x/'
-                        '${challenge.checkinPeriod == CheckinPeriod.weekly ? 'week' : 'month'}',
-                    color: AppColors.socialText,
-                  ),
-                // Rest days change when the quest is due, so they
-                // belong on the card even for a daily quest.
-                if (challenge.hasRestDays)
-                  _StatChip(
-                    icon: Icons.event_repeat,
-                    label: challenge.weekdayLabel,
-                    color: AppColors.socialText,
-                  ),
-                // Owned shop gear, right in the overview.
-                for (final title in challenge.ownedBenefits)
-                  BenefitChip(title: title),
-              ],
-            ),
-            // Live progress read-out for progress quests.
-            if (challenge.isProgress && !challenge.isOver) ...[
-              const SizedBox(height: 10),
-              QuestProgressBar(challenge: challenge, compact: true),
-            ],
-            // Slip budget for negative quests.
-            if (challenge.isAvoid && !challenge.isOver) ...[
-              const SizedBox(height: 10),
-              SlipMeter(challenge: challenge, compact: true),
-            ],
-            const SizedBox(height: 16),
-
-            // ── Quest aura + actions ─────────────────────────
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                // THIS challenge's aura balance — the shop currency.
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.bolt, size: 18, color: AppColors.neonPurple),
-                    Text(
-                      '${challenge.myAura}',
-                      style: textTheme.titleLarge
-                          ?.copyWith(color: AppColors.neonPurple),
-                    ),
+                  if (status != null) ...[
+                    const SizedBox(height: AppSpace.xs),
+                    _StatusPill(status),
                   ],
-                ),
-                // Won and settled. The quest keeps its place in the list
-                // instead of vanishing the moment it is earned; the
-                // action slot becomes the reward, and tapping the card
-                // opens the full scoreboard.
-                if (challenge.isWon)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: AppColors.neonGreen.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                          color: AppColors.neonGreen.withValues(alpha: 0.5)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('🏆', style: TextStyle(fontSize: 12)),
-                        const SizedBox(width: 5),
-                        Text('DONE',
-                            style: TextStyle(
-                              color: AppColors.successText,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            )),
-                      ],
-                    ),
-                  )
-                // Out of the running: the quest stays on the list so the
-                // player can keep watching, but the action slot turns into
-                // a plain marker. Tapping the card still opens everything.
-                else if (challenge.amIOut)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: AppColors.danger.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                          color: AppColors.danger.withValues(alpha: 0.5)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('☠️', style: TextStyle(fontSize: 12)),
-                        const SizedBox(width: 5),
-                        Text('OUT',
-                            style: TextStyle(
-                              color: AppColors.danger,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            )),
-                      ],
-                    ),
-                  )
-                // Locked out for the next couple of hours: the same pill
-                // treatment, with the time left instead of a verb.
-                else if (blackout != null)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: AppColors.neonPurple.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                          color: AppColors.neonPurple.withValues(alpha: 0.5)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('🌑', style: TextStyle(fontSize: 12)),
-                        const SizedBox(width: 5),
-                        Text(blackout.remainingLabel,
-                            style: TextStyle(
-                              color: AppColors.neonPurple,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            )),
-                      ],
-                    ),
-                  )
-                // A lobby quest can't be checked into yet — it shows a
-                // quiet "LOBBY" pill and is opened from the detail screen.
-                else if (challenge.isLobby)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: AppColors.neonYellow.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                          color: AppColors.neonYellow.withValues(alpha: 0.5)),
-                    ),
-                    child: Text('LOBBY',
-                        style: TextStyle(
-                          color: AppColors.warningText,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        )),
-                  )
-                // Nothing the server would accept today: say so instead of
-                // offering a button that can only fail. The chip above
-                // already names the start date.
-                else if (!challenge.hasStarted || !challenge.runsToday)
-                  _QuietPill(challenge.hasStarted ? 'REST DAY' : 'SOON')
-                // Progress quests collect towards a target instead of
-                // being ticked off.
-                else if (challenge.isClock)
-                  ClockQuickButton(challenge: challenge)
-                else if (challenge.isProgress)
-                  _AddProgressButton(
-                    done: challenge.checkedInToday,
-                    onPressed: () =>
-                        showAddProgressSheet(context, ref, challenge),
-                  )
-                // Negative quests are won by inaction — there is nothing
-                // to tick off, only a slip to own up to.
-                else if (challenge.isAvoid)
-                  SlipButton(
-                    challenge: challenge,
-                    compact: true,
-                    busy: ref
-                        .watch(slipControllerProvider(challenge.id))
-                        .isLoading,
-                    onPressed: () => logSlipAndReveal(context, ref, challenge),
-                  )
-                else
-                  _CheckInButton(
-                    checkedInToday: challenge.checkedInToday || savedOffline,
-                    bonus: challenge.bonusCheckInAvailable,
-                    isLoading: checkInState.isLoading,
-                    onPressed: () => checkInAndReport(context, ref, challenge),
-                  ),
-                // Opens the shop scoped to exactly this challenge.
-                TextButton.icon(
-                  // Nothing left to spend it on: a settled seat keeps
-                  // its final aura and takes no more perks.
-                  onPressed: challenge.isOver
-                      ? null
-                      : () => ChallengeShopSheet.show(context, challenge),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.neonPurple,
-                    disabledForegroundColor: AppColors.textSecondary,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: const Size(0, 48),
-                    textStyle: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                  icon: const Icon(Icons.storefront, size: 14),
-                  label: const Text('PERKS'),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: AppSpace.sm),
+            AuraAmount(challenge.myAura),
+            Icon(Icons.chevron_right, size: 20, color: AppColors.textSecondary),
           ],
         ),
       ),
@@ -335,171 +88,69 @@ class ChallengeCard extends ConsumerWidget {
   }
 }
 
-/// Fills the action slot on a day without an action.
-class _QuietPill extends StatelessWidget {
-  const _QuietPill(this.label);
+String _timeLeft(Challenge c) {
+  if (c.isLobby) return 'In the lobby';
+  if (c.isEndless) return 'Day ${c.runningDays}';
+  if (!c.hasStarted) {
+    final hours = c.startsOn.difference(DateTime.now().toUtc()).inHours;
+    final days = hours <= 0 ? 1 : (hours / 24).ceil();
+    return 'Starts in $days ${days == 1 ? 'day' : 'days'}';
+  }
+  return c.daysLeft <= 1
+      ? 'Ends today'
+      : '${c.daysLeft} days left';
+}
 
+/// The one state worth a label. Null for a normal running quest.
+_Status? _status(Challenge c, String? lockedFor, bool savedOffline) {
+  if (c.isWon) return _Status('Won', Icons.emoji_events_outlined, _Tone.good);
+  if (c.amIOut) return _Status('Out', Icons.close, _Tone.bad);
+  if (c.isFinished) return _Status('Finished', Icons.flag_outlined, _Tone.quiet);
+  if (lockedFor != null) {
+    return _Status('Locked · $lockedFor', Icons.lock_clock, _Tone.bad);
+  }
+  if (c.isLobby) return _Status('Lobby', Icons.hourglass_empty, _Tone.quiet);
+  if (!c.hasStarted) return _Status('Soon', Icons.schedule, _Tone.quiet);
+  if (!c.runsToday) return _Status('Rest day', Icons.weekend_outlined, _Tone.quiet);
+  if (savedOffline) {
+    return _Status('Saved · waiting to sync', Icons.cloud_upload_outlined,
+        _Tone.quiet);
+  }
+  if (c.checkedInToday && !c.isAvoid) {
+    return _Status('Done today', Icons.check, _Tone.good);
+  }
+  return null;
+}
+
+enum _Tone { good, bad, quiet }
+
+class _Status {
+  const _Status(this.label, this.icon, this.tone);
   final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceLight,
-          borderRadius: BorderRadius.circular(8),
-          border:
-              Border.all(color: AppColors.textSecondary.withValues(alpha: 0.4)),
-        ),
-        child: Text(label,
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            )),
-      );
-}
-
-/// Progress counterpart to the check-in button: "+ ADD" until the
-/// target is met, then a green "✓ MORE" — still tappable, because you
-/// can always log bonus reps beyond the goal.
-class _AddProgressButton extends StatelessWidget {
-  const _AddProgressButton({required this.done, required this.onPressed});
-
-  final bool done;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    if (done) {
-      return OutlinedButton.icon(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.successText,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          side: BorderSide(color: AppColors.neonGreen),
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-        ),
-        icon: const Icon(Icons.check, size: 15),
-        label: const Text('MORE'),
-      );
-    }
-
-    return ElevatedButton.icon(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.neonPurple,
-        foregroundColor: AppColors.background,
-        minimumSize: const Size(0, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-      ),
-      icon: const Icon(Icons.add, size: 16),
-      label: const Text('ADD'),
-    );
-  }
-}
-
-/// Compact action button: neon-green CHECK-IN → spinner → gray DONE.
-class _CheckInButton extends StatelessWidget {
-  const _CheckInButton({
-    required this.checkedInToday,
-    this.bonus = false,
-    required this.isLoading,
-    required this.onPressed,
-  });
-
-  final bool checkedInToday;
-  final bool bonus;
-  final bool isLoading;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    // Already done today: disabled, quiet, unmistakable.
-    if (checkedInToday) {
-      return OutlinedButton(
-        onPressed: null,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          disabledForegroundColor: AppColors.textSecondary,
-          side: BorderSide(
-            color: AppColors.textSecondary.withValues(alpha: 0.3),
-          ),
-          textStyle: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-          ),
-        ),
-        child: const Text('DONE ✓'),
-      );
-    }
-
-    return ElevatedButton(
-      onPressed: isLoading ? null : onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.neonGreen,
-        foregroundColor: AppColors.background,
-        minimumSize: const Size(0, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        textStyle: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
-        ),
-      ),
-      child: isLoading
-          ? SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.background,
-              ),
-            )
-          : Text(bonus ? 'BONUS' : 'CHECK-IN'),
-    );
-  }
-}
-
-/// Tiny neon stat pill (time left / aura gain / penalty).
-class _StatChip extends StatelessWidget {
-  const _StatChip({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
   final IconData icon;
-  final String label;
-  final Color color;
+  final _Tone tone;
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill(this.status);
+
+  final _Status status;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
-          Flexible(
-              child: Text(
-            label,
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          )),
-        ],
-      ),
-    );
+    final color = switch (status.tone) {
+      _Tone.good => AppColors.successText,
+      _Tone.bad => AppColors.danger,
+      _Tone.quiet => AppColors.textSecondary,
+    };
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(status.icon, size: 14, color: color),
+      const SizedBox(width: AppSpace.xs),
+      Text(status.label,
+          style: Theme.of(context)
+              .textTheme
+              .labelMedium
+              ?.copyWith(color: color)),
+    ]);
   }
 }

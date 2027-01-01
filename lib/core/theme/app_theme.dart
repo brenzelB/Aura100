@@ -52,13 +52,13 @@ abstract class AppTheme {
                 letterSpacing: size >= 24 ? -.6 : 0,
                 color: muted ? AppColors.textSecondary : AppColors.textPrimary);
     final text = base.textTheme.copyWith(
-      displayLarge: type(44, FontWeight.w900),
-      displayMedium: type(36, FontWeight.w900),
-      displaySmall: type(30, FontWeight.w800),
+      displayLarge: type(40, FontWeight.w800),
+      displayMedium: type(34, FontWeight.w800),
+      displaySmall: type(28, FontWeight.w800),
       headlineLarge: type(28, FontWeight.w800),
       headlineMedium: type(24, FontWeight.w800),
-      headlineSmall: type(18, FontWeight.w800),
-      titleLarge: type(20, FontWeight.w800),
+      headlineSmall: type(20, FontWeight.w800),
+      titleLarge: type(18, FontWeight.w800),
       titleMedium: type(16, FontWeight.w700),
       titleSmall: type(14, FontWeight.w700),
       bodyLarge: type(17, FontWeight.w500),
@@ -84,17 +84,15 @@ abstract class AppTheme {
           centerTitle: false,
           titleSpacing: 20,
           actionsPadding: const EdgeInsets.only(right: 16),
-          titleTextStyle: type(22, FontWeight.w900),
+          titleTextStyle: type(24, FontWeight.w800),
           toolbarHeight: 64,
-          shape: Border(
-              bottom: BorderSide(color: AppColors.outline, width: neo ? 2 : 1)),
           systemOverlayStyle:
               dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark),
       cardTheme: CardThemeData(
           color: AppColors.surface,
           surfaceTintColor: Colors.transparent,
           margin: EdgeInsets.zero,
-          shape: shape,
+          shape: AppShapes.card,
           elevation: 0),
       elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
@@ -106,8 +104,8 @@ abstract class AppTheme {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               textStyle: text.labelLarge,
               shape: shape,
-              elevation: neo ? 3 : 0,
-              shadowColor: AppColors.shadow,
+              elevation: 0,
+              shadowColor: Colors.transparent,
               animationDuration: const Duration(milliseconds: 120))),
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
@@ -121,9 +119,13 @@ abstract class AppTheme {
               backgroundColor: AppColors.surface,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              side:
-                  BorderSide(color: AppColors.outline, width: AppShapes.stroke),
-              shape: shape,
+              side: BorderSide(
+                  color: neo
+                      ? AppColors.outline.withValues(alpha: .3)
+                      : AppColors.outline,
+                  width: AppShapes.stroke),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppShapes.radius)),
               textStyle: text.labelLarge)),
       textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
@@ -134,12 +136,13 @@ abstract class AppTheme {
           style: IconButton.styleFrom(
               minimumSize: const Size(48, 48),
               foregroundColor: AppColors.textPrimary,
-              shape: shape)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppShapes.radius)))),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
           backgroundColor: primary,
           foregroundColor: readableOn(primary),
           shape: shape,
-          elevation: 3,
+          elevation: 0,
           extendedTextStyle: text.labelLarge),
       inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -176,7 +179,7 @@ abstract class AppTheme {
           elevation: 0,
           backgroundColor: AppColors.surface,
           contentTextStyle: text.bodyMedium,
-          shape: shape,
+          shape: AppShapes.card,
           insetPadding: const EdgeInsets.all(12)),
       navigationBarTheme: NavigationBarThemeData(
           backgroundColor: AppColors.surface,
@@ -184,7 +187,7 @@ abstract class AppTheme {
           elevation: 0,
           height: 72,
           indicatorColor: primary,
-          indicatorShape: shape,
+          indicatorShape: const StadiumBorder(),
           labelTextStyle: WidgetStateProperty.resolveWith((s) =>
               text.labelSmall!.copyWith(
                   color: s.contains(WidgetState.selected)
@@ -200,8 +203,9 @@ abstract class AppTheme {
           labelStyle: text.labelMedium,
           secondaryLabelStyle:
               text.labelMedium!.copyWith(color: readableOn(primary)),
-          side: BorderSide(color: AppColors.outline, width: AppShapes.stroke),
-          shape: shape,
+          side: BorderSide(color: AppShapes.hairline, width: 1),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppShapes.radius)),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           showCheckmark: true),
       progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -211,7 +215,7 @@ abstract class AppTheme {
           linearMinHeight: 10,
           borderRadius: BorderRadius.circular(3)),
       dividerTheme:
-          DividerThemeData(color: AppColors.outline, thickness: 1, space: 24),
+          DividerThemeData(color: AppShapes.hairline, thickness: 1, space: 24),
       listTileTheme: ListTileThemeData(
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

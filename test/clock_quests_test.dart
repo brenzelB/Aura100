@@ -235,7 +235,7 @@ void main() {
         openClockSessionProvider('q').overrideWith((ref) async => null),
       ]);
 
-      expect(find.text('START THE CLOCK'), findsOneWidget);
+      expect(find.text('Start the clock'), findsOneWidget);
       // The amount shortcuts belong to typed quests only.
       expect(find.textContaining('Finish ('), findsNothing);
 
@@ -255,9 +255,9 @@ void main() {
             )),
       ]);
 
-      expect(find.text('CLOCK RUNNING'), findsOneWidget);
-      expect(find.text('STOP'), findsOneWidget);
-      expect(find.text('START THE CLOCK'), findsNothing);
+      expect(find.text('Clock running'), findsOneWidget);
+      expect(find.text('Stop'), findsOneWidget);
+      expect(find.text('Start the clock'), findsNothing);
       // Two hours in, the readout has to say so.
       expect(find.textContaining('02:05:'), findsOneWidget);
 
@@ -330,13 +330,13 @@ void main() {
       // fast cannot be entered at all.
       await openSheet(tester, running());
 
-      expect(find.text('STARTED'), findsOneWidget);
-      expect(find.text('STOPPED'), findsOneWidget);
+      expect(find.text('Started'), findsOneWidget);
+      expect(find.text('Stopped'), findsOneWidget);
       // Two rows, each with its own CHANGE.
-      expect(find.text('CHANGE'), findsNWidgets(2));
+      expect(find.text('Change'), findsNWidgets(2));
 
       // The day only gets asked about once a start has been named.
-      expect(find.text('YESTERDAY'), findsNothing);
+      expect(find.text('Yesterday'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -345,19 +345,19 @@ void main() {
       await openSheet(tester, running());
 
       // The first CHANGE belongs to STARTED.
-      await tester.tap(find.text('CHANGE').first);
+      await tester.tap(find.text('Change').first);
       await tester.pumpAndSettle();
       // Accepting the picker's initial value is enough; the point is
       // that a start has now been named by hand.
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(find.text('TODAY'), findsOneWidget);
-      expect(find.text('YESTERDAY'), findsOneWidget,
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Yesterday'), findsOneWidget,
           reason: 'a fast across midnight started yesterday');
-      expect(find.text('2 DAYS AGO'), findsOneWidget);
+      expect(find.text('2 days ago'), findsOneWidget);
       // And a way back to the clock's own start.
-      expect(find.text('RESET'), findsOneWidget);
+      expect(find.text('Reset'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
     });
