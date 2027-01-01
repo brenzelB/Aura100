@@ -1,7 +1,5 @@
-- Neue Serie über alle Quests direkt auf Home.
-- Wochenliga: Wer sammelt unter Freunden die meisten XP?
-- Quests per Code teilen und beitreten.
-- Zwölf Abzeichen im Profil.
-- Check-in direkt auf der Quest-Seite.
-- Deine Quests öffnen sich jetzt auch ohne Internet.
-- Viele Fehler behoben, zum Beispiel bei gewonnenen Quests und im Wochenrückblick.
+- Neues, ruhigeres Design mit mehr Luft.
+- Keine Emojis mehr: klare Symbole für Quests, Abzeichen und Avatare.
+- Home zeigt Serie und heutigen Stand in einer Karte.
+- Aktivität findest du jetzt hinter der Glocke.
+- Neue Einstellungsseite hinter dem Zahnrad im Profil.
