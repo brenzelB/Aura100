@@ -1,7 +1,5 @@
-- A streak across all your quests, right on Home.
-- Weekly league: who earns the most XP among your friends?
-- Share a quest with a code and join by code.
-- Twelve badges on your profile.
-- Check in right on the quest page.
-- Your quests now open without a connection.
-- Many fixes, for example for won quests and the weekly recap.
+- A new, calmer design with more room.
+- No more emojis: clear icons for quests, badges and avatars.
+- Home shows your streak and today's progress in one card.
+- Activity now lives behind the bell.
+- A new settings page behind the gear on your profile.
